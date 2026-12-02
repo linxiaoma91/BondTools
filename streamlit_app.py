@@ -10,7 +10,7 @@ MATERIALS = {
     "Kieselglas":          {"E": 72.0,   "nu": 0.17, "alpha": 0.55e-6},
     "N-BK7":               {"E": 82.0,   "nu": 0.21, "alpha": 8.3e-6},
     "Silicium":            {"E": 162.0,  "nu": 0.22, "alpha": 2.618e-6},
-    "Lithiumniobat":       {"E": 170.0,  "nu": 0.25, "alpha": 2.0e-6},
+    "Lithiumniobat":       {"E": 170.0,  "nu": 0.25, "alpha": 14.0e-6},
     "B33":                 {"E": 64.0,   "nu": 0.20, "alpha": 3.25e-6},
     "ULE":                 {"E": 68.0,   "nu": 0.17, "alpha": 0.5e-6},
     "a-Quarz":             {"E": 95.0,   "nu": 0.08, "alpha": 6.88e-6},
