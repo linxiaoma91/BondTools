@@ -304,7 +304,7 @@ else:
     )
     st.plotly_chart(fig, use_container_width=True)
 
-    with st.expander("Per-layer summary"):
+    with st.expander("Per-layer summary", expanded=True):
         summary = []
         for l in layers:
             sub = df_stress[df_stress["label"] == f"Layer {l['idx']}: {l['material']}"]
