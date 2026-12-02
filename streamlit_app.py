@@ -39,11 +39,11 @@ MATERIALS = {
 
 # Default values for the 5 fixed layers
 DEFAULT_LAYERS = [
-    ("Strontium titanate (SrTiO3)", 5.000, True),   # substrate
-    ("Fused silica (SiO2)",         0.005, True),
-    ("TiO2 (rutile)",               0.010, True),
-    ("Fused silica (SiO2)",         0.005, True),
-    ("Ta2O5",                       0.005, False),  # inactive by default
+    ("Strontiumtitanat", 5.000, True),   # substrate
+    ("Kieselglas",       0.005, True),
+    ("N-BK7",            0.010, True),
+    ("Kieselglas",       0.005, True),
+    ("Chrom",            0.005, False),
 ]
 
 # ----------------------------------------------------------------------
