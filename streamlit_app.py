@@ -88,7 +88,7 @@ for i in range(5):
     with c1:
         title = (
             f"{st.session_state[f'mat_{i}']} — "
-            f"{st.session_state[f'thick_{i}'] * 1000:.2f} µm"
+            f"{st.session_state[f'thick_{i}']:.2f} mm"
         )
         with st.expander(title, expanded=(i < 4)):
             # Reset button
