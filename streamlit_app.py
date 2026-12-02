@@ -79,15 +79,12 @@ st.title("Multilayer Thermal Stress Calculator")
 st.markdown(
     "First-order Timoshenko multilayer model. "
     "**E, ν and CTE can be edited per layer** — defaults come from the material database."
-)
-st.info(
-    "💡 All calculations use the **biaxial modulus** "
+    "All calculations use the **biaxial modulus** "
     "`E_biax = E / (1 - ν)`"
 )
 
 with st.sidebar:
     st.header("Global parameters")
-
 
 delta_T = st.number_input(
     "Temperature change ΔT [K]",
