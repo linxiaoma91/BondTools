@@ -4,7 +4,7 @@ import pandas as pd
 import plotly.graph_objects as go
 
 # ----------------------------------------------------------------------
-# 1. Material database (E in GPa, CTE in 1/K)
+# 1. Material database (E in GPa, CTE in 1/K, ν dimensionless)
 # ----------------------------------------------------------------------
 MATERIALS = {
     "Kieselglas":          {"E": 72.0,   "nu": 0.17, "alpha": 0.55e-6},
@@ -39,19 +39,20 @@ MATERIALS = {
 DEFAULT_LAYERS = [
     ("Kieselglas",     5.000, True),   # substrate
     ("α-SiC",          0.005, True),
-    ("N-BK7",            0.010, False),
-    ("Kieselglas",       0.005, False),
-    ("Chrom",            0.005, False),
+    ("N-BK7",          0.010, False),
+    ("Kieselglas",     0.005, False),
+    ("Chrom",          0.005, False),
 ]
 
 # ----------------------------------------------------------------------
 # 2. Callbacks (run before the script reruns → safe to write session_state)
 # ----------------------------------------------------------------------
 def update_from_material(i: int) -> None:
-    """Reset E and CTE to the material-database values when material changes."""
+    """Reset E, ν and CTE to the material-database values when material changes."""
     mat = st.session_state[f"mat_{i}"]
     if mat in MATERIALS:
         st.session_state[f"E_{i}"]     = MATERIALS[mat]["E"]
+        st.session_state[f"nu_{i}"]    = MATERIALS[mat]["nu"]
         st.session_state[f"alpha_{i}"] = MATERIALS[mat]["alpha"] * 1e6  # → ppm/K
 
 def reset_layer(i: int) -> None:
@@ -64,6 +65,7 @@ if "initialized" not in st.session_state:
     for i, (mat, thick, active) in enumerate(DEFAULT_LAYERS):
         st.session_state[f"mat_{i}"]    = mat
         st.session_state[f"E_{i}"]      = MATERIALS[mat]["E"]
+        st.session_state[f"nu_{i}"]     = MATERIALS[mat]["nu"]
         st.session_state[f"alpha_{i}"]  = MATERIALS[mat]["alpha"] * 1e6
         st.session_state[f"thick_{i}"]  = thick
         st.session_state[f"active_{i}"] = active
@@ -76,7 +78,12 @@ st.set_page_config(page_title="Multilayer Thermal Stress", layout="wide")
 st.title("Multilayer Thermal Stress Calculator")
 st.markdown(
     "First-order Timoshenko multilayer model. "
-    "**E and CTE can be edited per layer** — defaults come from the material database."
+    "**E, ν and CTE can be edited per layer** — defaults come from the material database."
+)
+st.info(
+    "💡 All calculations use the **biaxial modulus** "
+    "`E_biax = E / (1 - ν)` — the correct elastic modulus for biaxial "
+    "stress in thin films on rigid substrates."
 )
 
 with st.sidebar:
@@ -91,7 +98,7 @@ with st.sidebar:
 st.header("Layer stack")
 st.caption(
     "Tick the boxes to include layers. The first active layer is treated as the substrate. "
-    "CTE input is in units of 10⁻⁶ / K (ppm/K)."
+    "CTE input is in units of 10⁻⁶ / K (ppm/K). ν is dimensionless."
 )
 
 # ----------------------------------------------------------------------
@@ -109,15 +116,14 @@ for i in range(5):
             f"{st.session_state[f'thick_{i}']:.2f} mm"
         )
         with st.expander(title, expanded=(i < 2)):
-            # Reset button
             st.button(
-                "↺ Reset E and CTE to material defaults",
+                "↺ Reset E, ν and CTE to material defaults",
                 key=f"reset_btn_{i}",
                 on_click=reset_layer,
                 args=(i,),
             )
 
-            col1, col2, col3, col4 = st.columns(4)
+            col1, col2, col3, col4, col5 = st.columns([2, 1, 1, 1, 1])
             with col1:
                 st.selectbox(
                     "Material",
@@ -135,12 +141,19 @@ for i in range(5):
                 )
             with col3:
                 st.number_input(
+                    "ν [–]",
+                    key=f"nu_{i}",
+                    min_value=0.0, max_value=0.5,
+                    step=0.01, format="%.3f",
+                )
+            with col4:
+                st.number_input(
                     "CTE [10⁻⁶ / K]",
                     key=f"alpha_{i}",
                     min_value=-100.0, max_value=200.0,
                     step=0.1, format="%.3f",
                 )
-            with col4:
+            with col5:
                 st.number_input(
                     "Thickness [mm]",
                     key=f"thick_{i}",
@@ -148,23 +161,36 @@ for i in range(5):
                     step=0.001, format="%.5f",
                 )
 
+            # Show derived biaxial modulus as a quick sanity check
+            E_val  = st.session_state[f"E_{i}"]
+            nu_val = st.session_state[f"nu_{i}"]
+            E_biax = E_val / (1.0 - nu_val) if nu_val < 1.0 else float("inf")
+            st.caption(f"Biaxial modulus E/(1-ν) = **{E_biax:.2f} GPa**")
+
     if active:
         layers.append({
             "idx":       i + 1,
             "material":  st.session_state[f"mat_{i}"],
             "E":         st.session_state[f"E_{i}"],          # GPa
+            "nu":        st.session_state[f"nu_{i}"],         # dimensionless
             "alpha":     st.session_state[f"alpha_{i}"] * 1e-6,  # 1/K
             "thickness": st.session_state[f"thick_{i}"],      # mm
         })
 
 # ----------------------------------------------------------------------
-# 6. Core calculation (first-order multilayer Timoshenko)
+# 6. Core calculation (first-order multilayer Timoshenko,
+#    using biaxial modulus E/(1-ν) instead of E)
 # ----------------------------------------------------------------------
 def compute_stress_profile(layers, delta_T):
     n     = len(layers)
     t     = np.array([l["thickness"] for l in layers]) * 1e-3      # mm → m
     E     = np.array([l["E"]         for l in layers]) * 1e9       # GPa → Pa
+    nu    = np.array([l["nu"]        for l in layers])
     alpha = np.array([l["alpha"]     for l in layers])             # 1/K
+
+    # Biaxial modulus — the only elastic modulus relevant for
+    # equi-biaxial stress in a thin film on a substrate.
+    E_biax = E / (1.0 - nu)
 
     # Mid-plane z-coordinates measured from the bottom of the stack
     z_mid = []
@@ -174,18 +200,18 @@ def compute_stress_profile(layers, delta_T):
         z_acc += t[i]
     z_mid = np.array(z_mid)
 
-    EA  = E * t                      # axial rigidity
-    Nth = EA * alpha * delta_T       # equivalent axial thermal force
-    c   = np.sum(EA * z_mid) / np.sum(EA)                # neutral axis
-    EI  = EA * ((z_mid - c) ** 2 + t ** 2 / 12.0)        # bending stiffness
-    M   = np.sum(Nth * (z_mid - c))
-    kappa = M / np.sum(EI) if np.sum(EI) > 0 else 0.0    # curvature 1/m
+    EA  = E_biax * t                                       # axial rigidity
+    Nth = EA * alpha * delta_T                             # equivalent thermal force
+    c   = np.sum(EA * z_mid) / np.sum(EA)                  # neutral axis
+    EI  = EA * ((z_mid - c) ** 2 + t ** 2 / 12.0)          # bending stiffness
+    M   = np.sum(Nth * (z_mid - c))                        # bending moment
+    kappa = M / np.sum(EI) if np.sum(EI) > 0 else 0.0      # curvature 1/m
     eps0  = -np.sum(EA * (kappa * (z_mid - c) - alpha * delta_T)) / np.sum(EA)
 
     z_s, sig_s, lab_s = [], [], []
     for i, layer in enumerate(layers):
         z_layer   = np.linspace(z_mid[i] - t[i] / 2, z_mid[i] + t[i] / 2, 51)
-        sig_layer = E[i] * (eps0 + kappa * (z_layer - c) - alpha[i] * delta_T) / 1e6
+        sig_layer = E_biax[i] * (eps0 + kappa * (z_layer - c) - alpha[i] * delta_T) / 1e6
         label     = f"Layer {layer['idx']}: {layer['material']}"
         z_s.extend(z_layer * 1e3)
         sig_s.extend(sig_layer)
@@ -216,7 +242,6 @@ else:
             mode="lines", name=label, line=dict(width=2),
         ))
 
-    # Layer interfaces
     z_if = 0.0
     for l in layers:
         fig.add_hline(y=z_if, line_dash="dash", line_color="grey", opacity=0.5)
@@ -224,7 +249,7 @@ else:
     fig.add_hline(y=z_if, line_dash="dash", line_color="grey", opacity=0.5)
 
     fig.update_layout(
-        title="Thermal stress vs. depth",
+        title="Thermal stress vs. depth (biaxial modulus E/(1-ν))",
         xaxis_title="Stress σ [MPa]   (positive = tensile)",
         yaxis_title="Depth z [mm]   (0 = bottom of first active layer)",
         yaxis=dict(autorange="reversed"),
@@ -238,12 +263,14 @@ else:
         for l in layers:
             sub = df_stress[df_stress["label"] == f"Layer {l['idx']}: {l['material']}"]
             summary.append({
-                "Layer":         l["idx"],
-                "Material":      l["material"],
-                "E [GPa]":       l["E"],
-                "CTE [10⁻⁶/K]":  l["alpha"] * 1e6,
+                "Layer":          l["idx"],
+                "Material":       l["material"],
+                "E [GPa]":        l["E"],
+                "ν [–]":          l["nu"],
+                "E/(1-ν) [GPa]":  l["E"] / (1.0 - l["nu"]),
+                "CTE [10⁻⁶/K]":   l["alpha"] * 1e6,
                 "Thickness [mm]": l["thickness"],
-                "σ_min [MPa]":   sub["sigma_MPa"].min(),
-                "σ_max [MPa]":   sub["sigma_MPa"].max(),
+                "σ_min [MPa]":    sub["sigma_MPa"].min(),
+                "σ_max [MPa]":    sub["sigma_MPa"].max(),
             })
         st.dataframe(pd.DataFrame(summary), use_container_width=True)
