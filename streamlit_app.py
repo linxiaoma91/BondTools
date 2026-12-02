@@ -228,10 +228,6 @@ else:
             "Substrate length L [mm]",
             min_value=0.1, max_value=10000.0,
             value=25.0, step=1.0, format="%.2f",
-            help=(
-                "Chord length over which the sagitta (peak-to-valley "
-                "deformation) of the bent stack is evaluated."
-            ),
         )
 
     # Radius in mm  (kappa is in 1/m, so R_m = 1/|kappa|, R_mm = 1000/|kappa|)
