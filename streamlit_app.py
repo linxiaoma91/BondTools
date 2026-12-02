@@ -82,18 +82,19 @@ st.markdown(
 )
 st.info(
     "💡 All calculations use the **biaxial modulus** "
-    "`E_biax = E / (1 - ν)` — the correct elastic modulus for biaxial "
-    "stress in thin films on rigid substrates."
+    "`E_biax = E / (1 - ν)`"
 )
 
 with st.sidebar:
     st.header("Global parameters")
-    delta_T = st.number_input(
-        "Temperature change ΔT [K]",
-        min_value=-1000.0, max_value=1000.0,
-        value=120.0, step=10.0,
-    )
-    st.caption("Positive ΔT = heating, negative = cooling from deposition temperature.")
+
+
+delta_T = st.number_input(
+    "Temperature change ΔT [K]",
+    min_value=-1000.0, max_value=1000.0,
+    value=120.0, step=10.0,
+)
+st.caption("Positive ΔT = heating, negative = cooling from deposition temperature.")
 
 st.header("Layer stack")
 st.caption(
