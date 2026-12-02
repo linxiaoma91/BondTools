@@ -88,7 +88,7 @@ with st.sidebar:
     )
     st.caption("Positive ΔT = heating, negative = cooling from deposition temperature.")
 
-st.header("Layer stack (5 fixed layers)")
+st.header("Layer stack")
 st.caption(
     "Tick the boxes to include layers. The first active layer is treated as the substrate. "
     "CTE input is in units of 10⁻⁶ / K (ppm/K)."
@@ -108,7 +108,7 @@ for i in range(5):
             f"{st.session_state[f'mat_{i}']} — "
             f"{st.session_state[f'thick_{i}']:.2f} mm"
         )
-        with st.expander(title, expanded=(i < 4)):
+        with st.expander(title, expanded=(i < 2)):
             # Reset button
             st.button(
                 "↺ Reset E and CTE to material defaults",
