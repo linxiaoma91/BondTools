@@ -1,7 +1,7 @@
 import streamlit as st
 import numpy as np
 import pandas as pd
-import matplotlib.pyplot as plt
+#import matplotlib.pyplot as plt
 
 # ----------------------------------------------------------------------
 # 1. Material database
@@ -229,7 +229,7 @@ else:
     # Plotly figure
         # ----- Matplotlib plot (no external dependency) -----
 
-
+    """
     fig_mpl, ax = plt.subplots(figsize=(10, 6))
 
     # One line per layer material (keeps legend readable)
@@ -255,6 +255,7 @@ else:
     # Show the underlying data (optional)
     with st.expander("Show numerical data"):
         st.dataframe(df_stress, use_container_width=True)
+    """
 
     # Interpretation note
     st.info(
