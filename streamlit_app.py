@@ -88,7 +88,7 @@ delta_T = dT_col.number_input(
     min_value=-1000.0, max_value=1000.0,
     value=120.0, step=10.0,
 )
-st.caption("Positive ΔT = heating, negative = cooling from deposition temperature.")
+dT_col.caption("Positive ΔT = heating, negative = cooling from deposition temperature.")
 
 st.header("Layer stack")
 st.caption(
