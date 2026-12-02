@@ -1,7 +1,7 @@
 import streamlit as st
 import numpy as np
 import pandas as pd
-import plotly.graph_objects as go
+import matplotlib.pyplot as plt
 
 # ----------------------------------------------------------------------
 # 1. Material database
@@ -227,40 +227,31 @@ else:
     col3.metric("Radius of curvature", f"{1/kappa if kappa != 0 else np.inf:.2f} m")
 
     # Plotly figure
-    fig = go.Figure()
+        # ----- Matplotlib plot (no external dependency) -----
 
-    # One trace per layer (for legend clarity)
+
+    fig_mpl, ax = plt.subplots(figsize=(10, 6))
+
+    # One line per layer material (keeps legend readable)
     for mat in df_stress["material"].unique():
         sub = df_stress[df_stress["material"] == mat]
-        fig.add_trace(
-            go.Scatter(
-                x=sub["sigma_MPa"],
-                y=sub["z_mm"],
-                mode="lines",
-                name=mat,
-                line=dict(width=2),
-            )
-        )
+        ax.plot(sub["sigma_MPa"], sub["z_mm"], linewidth=2, label=mat)
 
-    # Mark interfaces (horizontal lines)
-    # Compute cumulative thicknesses
+    # Interface lines
     z_interfaces = [0.0]
     for l in layers:
         z_interfaces.append(z_interfaces[-1] + l["thickness"])
     for z_if in z_interfaces:
-        fig.add_hline(y=z_if, line_dash="dash", line_color="grey", opacity=0.5)
+        ax.axhline(z_if, linestyle="--", color="grey", alpha=0.5, linewidth=0.8)
 
-    fig.update_layout(
-        title="Thermal stress vs. depth",
-        xaxis_title="Stress σ [MPa]   (positive = tensile)",
-        yaxis_title="Depth z [mm]   (0 = bottom of substrate)",
-        yaxis=dict(autorange="reversed"),   # depth increases downward
-        legend_title="Material",
-        height=600,
-        template="plotly_white",
-    )
-    st.plotly_chart(fig, use_container_width=True)
+    ax.set_xlabel("Stress σ [MPa]   (positive = tensile)")
+    ax.set_ylabel("Depth z [mm]   (0 = bottom of substrate)")
+    ax.set_title("Thermal stress vs. depth")
+    ax.invert_yaxis()            # depth increases downward
+    ax.grid(True, alpha=0.3)
+    ax.legend(title="Material", loc="best")
 
+    st.pyplot(fig_mpl, use_container_width=True)
     # Show the underlying data (optional)
     with st.expander("Show numerical data"):
         st.dataframe(df_stress, use_container_width=True)
