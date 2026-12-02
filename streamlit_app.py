@@ -4,270 +4,228 @@ import pandas as pd
 import plotly.graph_objects as go
 
 # ----------------------------------------------------------------------
-# 1. Material database
+# 1. Material database (E in GPa, CTE in 1/K)
 # ----------------------------------------------------------------------
 MATERIALS = {
-    "Strontium titanate (SrTiO3)": {
-        "E": 285.0,          # GPa
-        "nu": 0.24,
-        "alpha": 9.2e-6,     # 1/K
-    },
-    "Fused silica (SiO2)": {
-        "E": 72.0,
-        "nu": 0.17,
-        "alpha": 0.55e-6,
-    },
-    "TiO2 (rutile)": {
-        "E": 230.0,
-        "nu": 0.27,
-        "alpha": 8.4e-6,
-    },
-    "Ta2O5": {
-        "E": 140.0,
-        "nu": 0.23,
-        "alpha": 3.0e-6,
-    },
-    "HfO2": {
-        "E": 200.0,
-        "nu": 0.29,
-        "alpha": 5.9e-6,
-    },
-    "Al2O3 (sapphire)": {
-        "E": 400.0,
-        "nu": 0.23,
-        "alpha": 5.4e-6,
-    },
-    "MgF2": {
-        "E": 138.0,
-        "nu": 0.28,
-        "alpha": 12.0e-6,
-    },
-    "Y2O3": {
-        "E": 170.0,
-        "nu": 0.30,
-        "alpha": 7.0e-6,
-    },
+    "Strontium titanate (SrTiO3)": {"E": 285.0, "nu": 0.24, "alpha": 9.2e-6},
+    "Fused silica (SiO2)":         {"E": 72.0,  "nu": 0.17, "alpha": 0.55e-6},
+    "TiO2 (rutile)":               {"E": 230.0, "nu": 0.27, "alpha": 8.4e-6},
+    "Ta2O5":                       {"E": 140.0, "nu": 0.23, "alpha": 3.0e-6},
+    "HfO2":                        {"E": 200.0, "nu": 0.29, "alpha": 5.9e-6},
+    "Al2O3 (sapphire)":            {"E": 400.0, "nu": 0.23, "alpha": 5.4e-6},
+    "MgF2":                        {"E": 138.0, "nu": 0.28, "alpha": 12.0e-6},
+    "Y2O3":                        {"E": 170.0, "nu": 0.30, "alpha": 7.0e-6},
 }
 
-# ----------------------------------------------------------------------
-# 2. Core calculation (first‑order multilayer Timoshenko)
-# ----------------------------------------------------------------------
-def compute_stress_profile(layers, delta_T):
-    """
-    layers : list of dicts with keys
-             - material (str, must exist in MATERIALS)
-             - thickness (float, in **mm**)
-             - z_bottom (float, in mm, optional; if missing, stack is built from substrate upward)
-    delta_T : float (K)
-
-    Returns
-    -------
-    df : pandas.DataFrame with columns
-         z_mm, material, sigma_MPa, E_GPa, alpha_1_K, thickness_mm
-    """
-    # Build a consistent list of layers including the substrate (first entry).
-    # The substrate is layer 0; subsequent layers are thin films.
-    # Thicknesses are converted to metres for the calculation.
-    n = len(layers)
-    t = np.array([l["thickness"] for l in layers]) * 1e-3          # m
-    E = np.array([MATERIALS[l["material"]]["E"] for l in layers]) * 1e9  # Pa
-    alpha = np.array([MATERIALS[l["material"]]["alpha"] for l in layers])  # 1/K
-
-    # z‑coordinates of the mid‑plane of each layer, measured from the bottom of the stack.
-    # If z_bottom is supplied, use it; otherwise stack layers sequentially.
-    if "z_bottom" in layers[0]:
-        z_mid = np.array([l["z_bottom"] + l["thickness"] / 2.0 for l in layers]) * 1e-3
-    else:
-        z_mid = []
-        z_accum = 0.0
-        for i in range(n):
-            z_mid.append(z_accum + t[i] / 2.0)
-            z_accum += t[i]
-        z_mid = np.array(z_mid)
-
-    # Equivalent axial rigidity and thermal force
-    EA = E * t                         # N/m
-    Nth = EA * alpha * delta_T         # N/m
-
-    # Neutral axis (centroid of EA)
-    c = np.sum(EA * z_mid) / np.sum(EA)
-
-    # Bending stiffness (first‑order Timoshenko)
-    EI = EA * ((z_mid - c) ** 2 + t ** 2 / 12.0)
-
-    # Curvature κ = M / EI   with M = Σ Nth*(z_mid – c)
-    M = np.sum(Nth * (z_mid - c))
-    kappa = M / np.sum(EI)
-
-    # Mid‑plane strain ε₀ so that total axial force = 0
-    eps0 = -np.sum(EA * (kappa * (z_mid - c) - alpha * delta_T)) / np.sum(EA)
-
-    # Sample the stress at many z‑points within each layer.
-    z_samples = []
-    sigma_samples = []
-    material_samples = []
-    thickness_samples = []
-
-    for i, layer in enumerate(layers):
-        # create 51 points through the thickness of layer i
-        z_layer = np.linspace(
-            z_mid[i] - t[i] / 2.0,
-            z_mid[i] + t[i] / 2.0,
-            51,
-        )
-        sigma_layer = E[i] * (
-            eps0 + kappa * (z_layer - c) - alpha[i] * delta_T
-        ) / 1e6          # convert Pa → MPa
-        z_samples.extend(z_layer * 1e3)       # back to mm
-        sigma_samples.extend(sigma_layer)
-        material_samples.extend([layer["material"]] * len(z_layer))
-        thickness_samples.extend([layer["thickness"]] * len(z_layer))
-
-    df = pd.DataFrame({
-        "z_mm": z_samples,
-        "material": material_samples,
-        "sigma_MPa": sigma_samples,
-        "thickness_mm": thickness_samples,
-    })
-    return df, c * 1e3, kappa  # return centroid (mm) and curvature (1/m)
+# Default values for the 5 fixed layers
+DEFAULT_LAYERS = [
+    ("Strontium titanate (SrTiO3)", 5.000, True),   # substrate
+    ("Fused silica (SiO2)",         0.005, True),
+    ("TiO2 (rutile)",               0.010, True),
+    ("Fused silica (SiO2)",         0.005, True),
+    ("Ta2O5",                       0.005, False),  # inactive by default
+]
 
 # ----------------------------------------------------------------------
-# 3. Streamlit UI
+# 2. Callbacks (run before the script reruns → safe to write session_state)
 # ----------------------------------------------------------------------
-st.set_page_config(page_title="Multilayer Thermal Stress Calculator", layout="wide")
+def update_from_material(i: int) -> None:
+    """Reset E and CTE to the material-database values when material changes."""
+    mat = st.session_state[f"mat_{i}"]
+    if mat in MATERIALS:
+        st.session_state[f"E_{i}"]     = MATERIALS[mat]["E"]
+        st.session_state[f"alpha_{i}"] = MATERIALS[mat]["alpha"] * 1e6  # → ppm/K
+
+def reset_layer(i: int) -> None:
+    update_from_material(i)
+
+# ----------------------------------------------------------------------
+# 3. Session-state initialisation for the 5 fixed layers
+# ----------------------------------------------------------------------
+if "initialized" not in st.session_state:
+    for i, (mat, thick, active) in enumerate(DEFAULT_LAYERS):
+        st.session_state[f"mat_{i}"]    = mat
+        st.session_state[f"E_{i}"]      = MATERIALS[mat]["E"]
+        st.session_state[f"alpha_{i}"]  = MATERIALS[mat]["alpha"] * 1e6
+        st.session_state[f"thick_{i}"]  = thick
+        st.session_state[f"active_{i}"] = active
+    st.session_state["initialized"] = True
+
+# ----------------------------------------------------------------------
+# 4. Streamlit UI
+# ----------------------------------------------------------------------
+st.set_page_config(page_title="Multilayer Thermal Stress", layout="wide")
 st.title("Multilayer Thermal Stress Calculator")
 st.markdown(
-    """
-    Compute the thermal‑stress distribution in a substrate + thin‑film stack
-    using a **first‑order Timoshenko** multilayer approximation.
-    """
+    "First-order Timoshenko multilayer model. "
+    "**E and CTE can be edited per layer** — defaults come from the material database."
 )
 
-# ----- Sidebar: global parameters -----
 with st.sidebar:
     st.header("Global parameters")
     delta_T = st.number_input(
         "Temperature change ΔT [K]",
-        min_value=-500.0,
-        max_value=500.0,
-        value=120.0,
-        step=10.0,
+        min_value=-1000.0, max_value=1000.0,
+        value=120.0, step=10.0,
     )
-    st.caption(
-        "Positive ΔT means the stack is heated; negative ΔT means cooling "
-        "(e.g., cooling from deposition temperature)."
-    )
+    st.caption("Positive ΔT = heating, negative = cooling from deposition temperature.")
 
-# ----- Layer editor -----
-st.header("Layer stack (substrate first, then thin films)")
-
-# Default stack: SrTiO3 substrate + SiO2 / TiO2 / SiO2
-if "layers" not in st.session_state:
-    st.session_state.layers = [
-        {"material": "Strontium titanate (SrTiO3)", "thickness": 500.0},  # µm? -> use mm?  The Excel uses mm.
-        {"material": "Fused silica (SiO2)", "thickness": 0.005},          # mm
-        {"material": "TiO2 (rutile)", "thickness": 0.010},               # mm
-        {"material": "Fused silica (SiO2)", "thickness": 0.005},          # mm
-    ]
-
-# Let the user add / remove layers
-col_add, col_remove = st.columns([1, 1])
-with col_add:
-    if st.button("➕ Add layer"):
-        st.session_state.layers.append(
-            {"material": "Fused silica (SiO2)", "thickness": 0.005}
-        )
-with col_remove:
-    if st.button("➖ Remove last layer") and len(st.session_state.layers) > 1:
-        st.session_state.layers.pop()
-
-# Build a DataFrame for editing
-df_layers = pd.DataFrame(st.session_state.layers)
-
-edited_df = st.data_editor(
-    df_layers,
-    column_config={
-        "material": st.column_config.SelectboxColumn(
-            "Material",
-            options=list(MATERIALS.keys()),
-            required=True,
-        ),
-        "thickness": st.column_config.NumberColumn(
-            "Thickness [mm]",
-            min_value=1e-6,
-            max_value=10.0,
-            step=0.001,
-            format="%.6f",
-        ),
-    },
-    num_rows="fixed",
-    use_container_width=True,
-    key="layer_editor",
+st.header("Layer stack (5 fixed layers)")
+st.caption(
+    "Tick the boxes to include layers. The first active layer is treated as the substrate. "
+    "CTE input is in units of 10⁻⁶ / K (ppm/K)."
 )
 
-# Convert edited DataFrame back to list of dicts
-layers = edited_df.to_dict("records")
-
 # ----------------------------------------------------------------------
-# 4. Calculation & plot
+# 5. Build the active-layer list from the 5 fixed rows
 # ----------------------------------------------------------------------
-if len(layers) < 1:
-    st.warning("Please add at least a substrate layer.")
-else:
-    # Ensure thickness is float
-    for l in layers:
-        l["thickness"] = float(l["thickness"])
+layers: list[dict] = []
 
-    df_stress, z_centroid, kappa = compute_stress_profile(layers, delta_T)
-
-    # Display key results
-    col1, col2, col3 = st.columns(3)
-    col1.metric("Neutral axis (from bottom)", f"{z_centroid:.4f} mm")
-    col2.metric("Curvature κ", f"{kappa:.3e} 1/m")
-    col3.metric("Radius of curvature", f"{1/kappa if kappa != 0 else np.inf:.2f} m")
-
-    # Plotly figure
-    fig = go.Figure()
-
-    # One trace per layer (for legend clarity)
-    for mat in df_stress["material"].unique():
-        sub = df_stress[df_stress["material"] == mat]
-        fig.add_trace(
-            go.Scatter(
-                x=sub["sigma_MPa"],
-                y=sub["z_mm"],
-                mode="lines",
-                name=mat,
-                line=dict(width=2),
-            )
+for i in range(5):
+    c0, c1 = st.columns([1, 9])
+    with c0:
+        active = st.checkbox(f"Layer {i + 1}", key=f"active_{i}")
+    with c1:
+        title = (
+            f"{st.session_state[f'mat_{i}']} — "
+            f"{st.session_state[f'thick_{i}'] * 1000:.2f} µm"
         )
+        with st.expander(title, expanded=(i < 4)):
+            # Reset button
+            st.button(
+                "↺ Reset E and CTE to material defaults",
+                key=f"reset_btn_{i}",
+                on_click=reset_layer,
+                args=(i,),
+            )
 
-    # Mark interfaces (horizontal lines)
-    # Compute cumulative thicknesses
-    z_interfaces = [0.0]
+            col1, col2, col3, col4 = st.columns(4)
+            with col1:
+                st.selectbox(
+                    "Material",
+                    options=list(MATERIALS.keys()),
+                    key=f"mat_{i}",
+                    on_change=update_from_material,
+                    args=(i,),
+                )
+            with col2:
+                st.number_input(
+                    "E [GPa]",
+                    key=f"E_{i}",
+                    min_value=0.1, max_value=3000.0,
+                    step=1.0, format="%.2f",
+                )
+            with col3:
+                st.number_input(
+                    "CTE [10⁻⁶ / K]",
+                    key=f"alpha_{i}",
+                    min_value=-100.0, max_value=200.0,
+                    step=0.1, format="%.3f",
+                )
+            with col4:
+                st.number_input(
+                    "Thickness [mm]",
+                    key=f"thick_{i}",
+                    min_value=1e-6, max_value=100.0,
+                    step=0.001, format="%.5f",
+                )
+
+    if active:
+        layers.append({
+            "idx":       i + 1,
+            "material":  st.session_state[f"mat_{i}"],
+            "E":         st.session_state[f"E_{i}"],          # GPa
+            "alpha":     st.session_state[f"alpha_{i}"] * 1e-6,  # 1/K
+            "thickness": st.session_state[f"thick_{i}"],      # mm
+        })
+
+# ----------------------------------------------------------------------
+# 6. Core calculation (first-order multilayer Timoshenko)
+# ----------------------------------------------------------------------
+def compute_stress_profile(layers, delta_T):
+    n     = len(layers)
+    t     = np.array([l["thickness"] for l in layers]) * 1e-3      # mm → m
+    E     = np.array([l["E"]         for l in layers]) * 1e9       # GPa → Pa
+    alpha = np.array([l["alpha"]     for l in layers])             # 1/K
+
+    # Mid-plane z-coordinates measured from the bottom of the stack
+    z_mid = []
+    z_acc = 0.0
+    for i in range(n):
+        z_mid.append(z_acc + t[i] / 2.0)
+        z_acc += t[i]
+    z_mid = np.array(z_mid)
+
+    EA  = E * t                      # axial rigidity
+    Nth = EA * alpha * delta_T       # equivalent axial thermal force
+    c   = np.sum(EA * z_mid) / np.sum(EA)                # neutral axis
+    EI  = EA * ((z_mid - c) ** 2 + t ** 2 / 12.0)        # bending stiffness
+    M   = np.sum(Nth * (z_mid - c))
+    kappa = M / np.sum(EI) if np.sum(EI) > 0 else 0.0    # curvature 1/m
+    eps0  = -np.sum(EA * (kappa * (z_mid - c) - alpha * delta_T)) / np.sum(EA)
+
+    z_s, sig_s, lab_s = [], [], []
+    for i, layer in enumerate(layers):
+        z_layer   = np.linspace(z_mid[i] - t[i] / 2, z_mid[i] + t[i] / 2, 51)
+        sig_layer = E[i] * (eps0 + kappa * (z_layer - c) - alpha[i] * delta_T) / 1e6
+        label     = f"Layer {layer['idx']}: {layer['material']}"
+        z_s.extend(z_layer * 1e3)
+        sig_s.extend(sig_layer)
+        lab_s.extend([label] * len(z_layer))
+
+    df = pd.DataFrame({"z_mm": z_s, "label": lab_s, "sigma_MPa": sig_s})
+    return df, c * 1e3, kappa
+
+# ----------------------------------------------------------------------
+# 7. Results and plot
+# ----------------------------------------------------------------------
+if len(layers) == 0:
+    st.warning("Please activate at least one layer.")
+else:
+    df_stress, z_c, kappa = compute_stress_profile(layers, delta_T)
+
+    col1, col2, col3 = st.columns(3)
+    col1.metric("Neutral axis from bottom", f"{z_c:.4f} mm")
+    col2.metric("Curvature κ",              f"{kappa:.3e} 1/m")
+    col3.metric("Radius of curvature",
+                f"{(1 / kappa if kappa != 0 else np.inf):.3f} m")
+
+    fig = go.Figure()
+    for label in df_stress["label"].unique():
+        sub = df_stress[df_stress["label"] == label]
+        fig.add_trace(go.Scatter(
+            x=sub["sigma_MPa"], y=sub["z_mm"],
+            mode="lines", name=label, line=dict(width=2),
+        ))
+
+    # Layer interfaces
+    z_if = 0.0
     for l in layers:
-        z_interfaces.append(z_interfaces[-1] + l["thickness"])
-    for z_if in z_interfaces:
         fig.add_hline(y=z_if, line_dash="dash", line_color="grey", opacity=0.5)
+        z_if += l["thickness"]
+    fig.add_hline(y=z_if, line_dash="dash", line_color="grey", opacity=0.5)
 
     fig.update_layout(
         title="Thermal stress vs. depth",
         xaxis_title="Stress σ [MPa]   (positive = tensile)",
-        yaxis_title="Depth z [mm]   (0 = bottom of substrate)",
-        yaxis=dict(autorange="reversed"),   # depth increases downward
-        legend_title="Material",
+        yaxis_title="Depth z [mm]   (0 = bottom of first active layer)",
+        yaxis=dict(autorange="reversed"),
         height=600,
         template="plotly_white",
     )
     st.plotly_chart(fig, use_container_width=True)
 
-    # Show the underlying data (optional)
-    with st.expander("Show numerical data"):
-        st.dataframe(df_stress, use_container_width=True)
-
-    # Interpretation note
-    st.info(
-        "**Interpretation:** A positive stress is tensile, negative is compressive. "
-        "The plot already accounts for the first‑order bending stiffness of each layer. "
-        "The neutral axis and curvature are computed from the full multilayer Timoshenko model."
-    )
+    with st.expander("Per-layer summary"):
+        summary = []
+        for l in layers:
+            sub = df_stress[df_stress["label"] == f"Layer {l['idx']}: {l['material']}"]
+            summary.append({
+                "Layer":         l["idx"],
+                "Material":      l["material"],
+                "E [GPa]":       l["E"],
+                "CTE [10⁻⁶/K]":  l["alpha"] * 1e6,
+                "Thickness [mm]": l["thickness"],
+                "σ_min [MPa]":   sub["sigma_MPa"].min(),
+                "σ_max [MPa]":   sub["sigma_MPa"].max(),
+            })
+        st.dataframe(pd.DataFrame(summary), use_container_width=True)
