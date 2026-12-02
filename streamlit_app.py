@@ -252,10 +252,10 @@ else:
     ax.legend(title="Material", loc="best")
 
     st.pyplot(fig_mpl, use_container_width=True)
+    """
     # Show the underlying data (optional)
     with st.expander("Show numerical data"):
         st.dataframe(df_stress, use_container_width=True)
-    """
 
     # Interpretation note
     st.info(
