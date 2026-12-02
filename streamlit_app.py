@@ -236,7 +236,7 @@ else:
     for label in df_stress["label"].unique():
         sub = df_stress[df_stress["label"] == label]
         fig.add_trace(go.Scatter(
-            y=sub["sigma_MPa"], x=sub["z_mm"],
+            x=sub["sigma_MPa"], y=sub["z_mm"],
             mode="lines", name=label, line=dict(width=2),
         ))
 
@@ -248,9 +248,9 @@ else:
 
     fig.update_layout(
         title="Thermal stress vs. depth (biaxial modulus E/(1-ν))",
-        yaxis_title="Stress σ [MPa]   (positive = tensile)",
-        xaxis_title="Depth z [mm]   (0 = bottom of first active layer)",
-        xaxis=dict(autorange="reversed"),
+        xaxis_title="Stress σ [MPa]   (positive = tensile)",
+        yaxis_title="Depth z [mm]   (0 = bottom of first active layer)",
+        yaxis=dict(autorange="reversed"),
         height=600,
         template="plotly_white",
     )
