@@ -81,7 +81,7 @@ st.markdown(
 )
 
 
-_, dT_col, _ = st.columns(3)
+dT_col, _, _ = st.columns(3)
 
 delta_T = dT_col.number_input(
     "Temperature change ΔT [K]",
