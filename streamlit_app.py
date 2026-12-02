@@ -17,24 +17,23 @@ MATERIALS = {
     "Y2O3":                        {"E": 170.0, "nu": 0.30, "alpha": 7.0e-6},
 }
 
-# Default values for the 5 fixed layers
+# (material, thickness_mm, active, custom_name)
 DEFAULT_LAYERS = [
-    ("Strontium titanate (SrTiO3)", 5.000, True),   # substrate
-    ("Fused silica (SiO2)",         0.005, True),
-    ("TiO2 (rutile)",               0.010, True),
-    ("Fused silica (SiO2)",         0.005, True),
-    ("Ta2O5",                       0.005, False),  # inactive by default
+    ("Strontium titanate (SrTiO3)", 5.000, True,  "Substrate"),
+    ("Fused silica (SiO2)",         0.005, True,  "SiO2 (bottom)"),
+    ("TiO2 (rutile)",               0.010, True,  "TiO2"),
+    ("Fused silica (SiO2)",         0.005, True,  "SiO2 (top)"),
+    ("Ta2O5",                       0.005, False, "Ta2O5"),
 ]
 
 # ----------------------------------------------------------------------
-# 2. Callbacks (run before the script reruns → safe to write session_state)
+# 2. Callbacks (run before rerun → safe to write to session_state)
 # ----------------------------------------------------------------------
 def update_from_material(i: int) -> None:
-    """Reset E and CTE to the material-database values when material changes."""
     mat = st.session_state[f"mat_{i}"]
     if mat in MATERIALS:
         st.session_state[f"E_{i}"]     = MATERIALS[mat]["E"]
-        st.session_state[f"alpha_{i}"] = MATERIALS[mat]["alpha"] * 1e6  # → ppm/K
+        st.session_state[f"alpha_{i}"] = MATERIALS[mat]["alpha"] * 1e6  # ppm/K
 
 def reset_layer(i: int) -> None:
     update_from_material(i)
@@ -43,7 +42,8 @@ def reset_layer(i: int) -> None:
 # 3. Session-state initialisation for the 5 fixed layers
 # ----------------------------------------------------------------------
 if "initialized" not in st.session_state:
-    for i, (mat, thick, active) in enumerate(DEFAULT_LAYERS):
+    for i, (mat, thick, active, name) in enumerate(DEFAULT_LAYERS):
+        st.session_state[f"name_{i}"]   = name
         st.session_state[f"mat_{i}"]    = mat
         st.session_state[f"E_{i}"]      = MATERIALS[mat]["E"]
         st.session_state[f"alpha_{i}"]  = MATERIALS[mat]["alpha"] * 1e6
@@ -58,7 +58,8 @@ st.set_page_config(page_title="Multilayer Thermal Stress", layout="wide")
 st.title("Multilayer Thermal Stress Calculator")
 st.markdown(
     "First-order Timoshenko multilayer model. "
-    "**E and CTE can be edited per layer** — defaults come from the material database."
+    "Each layer has an editable **name**, **E**, and **CTE**. "
+    "Defaults come from the material database."
 )
 
 with st.sidebar:
@@ -73,7 +74,7 @@ with st.sidebar:
 st.header("Layer stack (5 fixed layers)")
 st.caption(
     "Tick the boxes to include layers. The first active layer is treated as the substrate. "
-    "CTE input is in units of 10⁻⁶ / K (ppm/K)."
+    "CTE is in units of 10⁻⁶ / K (ppm/K)."
 )
 
 # ----------------------------------------------------------------------
@@ -86,12 +87,20 @@ for i in range(5):
     with c0:
         active = st.checkbox(f"Layer {i + 1}", key=f"active_{i}")
     with c1:
+        # Title shows the custom name, material and thickness
         title = (
+            f"**{st.session_state[f'name_{i}']}** — "
             f"{st.session_state[f'mat_{i}']} — "
             f"{st.session_state[f'thick_{i}'] * 1000:.2f} µm"
         )
         with st.expander(title, expanded=(i < 4)):
-            # Reset button
+            # Row 1: Layer name (full width)
+            st.text_input(
+                "Layer name (shown in plot legend and summary)",
+                key=f"name_{i}",
+            )
+
+            # Row 2: reset button
             st.button(
                 "↺ Reset E and CTE to material defaults",
                 key=f"reset_btn_{i}",
@@ -99,6 +108,7 @@ for i in range(5):
                 args=(i,),
             )
 
+            # Row 3: the physical parameters
             col1, col2, col3, col4 = st.columns(4)
             with col1:
                 st.selectbox(
@@ -133,10 +143,11 @@ for i in range(5):
     if active:
         layers.append({
             "idx":       i + 1,
+            "name":      st.session_state[f"name_{i}"],
             "material":  st.session_state[f"mat_{i}"],
-            "E":         st.session_state[f"E_{i}"],          # GPa
+            "E":         st.session_state[f"E_{i}"],             # GPa
             "alpha":     st.session_state[f"alpha_{i}"] * 1e-6,  # 1/K
-            "thickness": st.session_state[f"thick_{i}"],      # mm
+            "thickness": st.session_state[f"thick_{i}"],         # mm
         })
 
 # ----------------------------------------------------------------------
@@ -156,19 +167,19 @@ def compute_stress_profile(layers, delta_T):
         z_acc += t[i]
     z_mid = np.array(z_mid)
 
-    EA  = E * t                      # axial rigidity
-    Nth = EA * alpha * delta_T       # equivalent axial thermal force
-    c   = np.sum(EA * z_mid) / np.sum(EA)                # neutral axis
-    EI  = EA * ((z_mid - c) ** 2 + t ** 2 / 12.0)        # bending stiffness
+    EA  = E * t
+    Nth = EA * alpha * delta_T
+    c   = np.sum(EA * z_mid) / np.sum(EA)
+    EI  = EA * ((z_mid - c) ** 2 + t ** 2 / 12.0)
     M   = np.sum(Nth * (z_mid - c))
-    kappa = M / np.sum(EI) if np.sum(EI) > 0 else 0.0    # curvature 1/m
+    kappa = M / np.sum(EI) if np.sum(EI) > 0 else 0.0
     eps0  = -np.sum(EA * (kappa * (z_mid - c) - alpha * delta_T)) / np.sum(EA)
 
     z_s, sig_s, lab_s = [], [], []
     for i, layer in enumerate(layers):
         z_layer   = np.linspace(z_mid[i] - t[i] / 2, z_mid[i] + t[i] / 2, 51)
         sig_layer = E[i] * (eps0 + kappa * (z_layer - c) - alpha[i] * delta_T) / 1e6
-        label     = f"Layer {layer['idx']}: {layer['material']}"
+        label     = f"{layer['name']} ({layer['material']})"
         z_s.extend(z_layer * 1e3)
         sig_s.extend(sig_layer)
         lab_s.extend([label] * len(z_layer))
@@ -212,20 +223,23 @@ else:
         yaxis=dict(autorange="reversed"),
         height=600,
         template="plotly_white",
+        legend_title="Layer (material)",
     )
     st.plotly_chart(fig, use_container_width=True)
 
     with st.expander("Per-layer summary"):
         summary = []
         for l in layers:
-            sub = df_stress[df_stress["label"] == f"Layer {l['idx']}: {l['material']}"]
+            label = f"{l['name']} ({l['material']})"
+            sub = df_stress[df_stress["label"] == label]
             summary.append({
-                "Layer":         l["idx"],
-                "Material":      l["material"],
-                "E [GPa]":       l["E"],
-                "CTE [10⁻⁶/K]":  l["alpha"] * 1e6,
+                "Layer":          l["idx"],
+                "Name":           l["name"],
+                "Material":       l["material"],
+                "E [GPa]":        l["E"],
+                "CTE [10⁻⁶/K]":   l["alpha"] * 1e6,
                 "Thickness [mm]": l["thickness"],
-                "σ_min [MPa]":   sub["sigma_MPa"].min(),
-                "σ_max [MPa]":   sub["sigma_MPa"].max(),
+                "σ_min [MPa]":    sub["sigma_MPa"].min(),
+                "σ_max [MPa]":    sub["sigma_MPa"].max(),
             })
         st.dataframe(pd.DataFrame(summary), use_container_width=True)
