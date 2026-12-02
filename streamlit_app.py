@@ -105,16 +105,12 @@ for i in range(5):
     c0, c1 = st.columns([1, 9])
     with c0:
         active = st.checkbox(f"Layer {i + 1}", key=f"active_{i}")
-
     with c1:
-        # --- Dynamic summary (visible even when the expander is collapsed) ---
-        st.caption(
-            f"**{st.session_state[f'mat_{i}']}**  —  "
-            f"{st.session_state[f'thick_{i}']:.4f} mm"
+        title = (
+            f"{st.session_state[f'mat_{i}']} — "
+            f"{st.session_state[f'thick_{i}']:.2f} mm"
         )
-
-        # --- STATIC label → expander keeps its open/closed state across reruns ---
-        with st.expander(f"Layer {i + 1}", expanded=(i < 1)):
+        with st.expander(title, expanded=(i < 1)):
             st.button(
                 "↺ Reset E, ν and CTE to material defaults",
                 key=f"reset_btn_{i}",
@@ -156,6 +152,11 @@ for i in range(5):
                     step=0.001, format="%.5f",
                 )
 
+            E_val  = st.session_state[f"E_{i}"]
+            nu_val = st.session_state[f"nu_{i}"]
+            E_biax = E_val / (1.0 - nu_val) if nu_val < 1.0 else float("inf")
+            #st.caption(f"Biaxial modulus E/(1-ν) = **{E_biax:.2f} GPa**")
+
     if active:
         layers.append({
             "idx":       i + 1,
@@ -165,7 +166,7 @@ for i in range(5):
             "alpha":     st.session_state[f"alpha_{i}"] * 1e-6,
             "thickness": st.session_state[f"thick_{i}"],
         })
-
+        
 # ----------------------------------------------------------------------
 # 6. Core calculation
 # ----------------------------------------------------------------------
