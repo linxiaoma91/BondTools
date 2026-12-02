@@ -39,7 +39,7 @@ DEFAULT_LAYERS = [
     ("Kieselglas",     6.350, True),
     ("α-SiC",          6.350, True),
     ("N-BK7",          0.010, False),
-    ("Kieselglas",     0.005, False),
+    ("Saphir",         0.005, False),
     ("Chrom",          0.005, False),
 ]
 
@@ -107,7 +107,7 @@ for i in range(5):
             f"{st.session_state[f'mat_{i}']} — "
             f"{st.session_state[f'thick_{i}']:.2f} mm"
         )
-        with st.expander(title, expanded=(i < 2)):
+        with st.expander(title, expanded=(i < 0)):
             st.button(
                 "↺ Reset E, ν and CTE to material defaults",
                 key=f"reset_btn_{i}",
