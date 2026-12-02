@@ -115,7 +115,7 @@ for i in range(5):
                 args=(i,),
             )
 
-            col1, col2, col3, col4, col5 = st.columns([1, 1, 1, 1, 1])
+            col1, col2, col3, col4, col5 = st.columns([2, 1, 1, 1, 1])
             with col1:
                 st.selectbox(
                     "Material",
@@ -165,7 +165,7 @@ for i in range(5):
         })
 
 # ----------------------------------------------------------------------
-# 6. Core calculation (unchanged)
+# 6. Core calculation
 # ----------------------------------------------------------------------
 def compute_stress_profile(layers, delta_T):
     n     = len(layers)
@@ -204,7 +204,7 @@ def compute_stress_profile(layers, delta_T):
     return df, c * 1e3, kappa
 
 # ----------------------------------------------------------------------
-# 7. Results and plot  ← x/y swapped here
+# 7. Results and plot
 # ----------------------------------------------------------------------
 if len(layers) == 0:
     st.warning("Please activate at least one layer.")
@@ -217,18 +217,88 @@ else:
     col3.metric("Radius of curvature",
                 f"{(1 / kappa if kappa != 0 else np.inf):.3f} m")
 
+    # ------------------------------------------------------------------
+    # NEW: Stack deformation — sagitta (PV) over a given substrate length
+    # ------------------------------------------------------------------
+    st.subheader("Stack deformation over substrate length")
+    col_len, col_sag, col_info = st.columns([1, 1, 2])
+
+    with col_len:
+        substrate_length = st.number_input(
+            "Substrate length L [mm]",
+            min_value=0.1, max_value=10000.0,
+            value=25.0, step=1.0, format="%.2f",
+            help=(
+                "Chord length over which the sagitta (peak-to-valley "
+                "deformation) of the bent stack is evaluated."
+            ),
+        )
+
+    # Radius in mm  (kappa is in 1/m, so R_m = 1/|kappa|, R_mm = 1000/|kappa|)
+    if kappa == 0:
+        R_mm = float("inf")
+        sagitta_mm = 0.0
+        sagitta_nm = 0.0
+        warning_msg = None
+    else:
+        R_mm = (1.0 / abs(kappa)) * 1000.0
+        half_L = substrate_length / 2.0
+        if half_L >= R_mm:
+            sagitta_mm = float("nan")
+            sagitta_nm = float("nan")
+            warning_msg = (
+                f"Substrate length L = {substrate_length:.2f} mm exceeds "
+                f"2·|R| = {2*R_mm:.4f} mm — no circular arc can span that chord."
+            )
+        elif half_L / R_mm < 1e-4:
+            # Numerically stable small-deflection approximation: L² / (8R)
+            sagitta_mm = substrate_length ** 2 / (8.0 * R_mm)
+            sagitta_nm = sagitta_mm * 1e6
+            warning_msg = None
+        else:
+            sagitta_mm = R_mm - np.sqrt(R_mm ** 2 - half_L ** 2)
+            sagitta_nm = sagitta_mm * 1e6
+            warning_msg = None
+
+    with col_sag:
+        st.metric(
+            "PV deformation (sagitta)",
+            f"{sagitta_nm:.2f} nm" if np.isfinite(sagitta_nm) else "—",
+        )
+
+    with col_info:
+        if warning_msg is not None:
+            st.warning(warning_msg)
+        elif np.isfinite(sagitta_nm):
+            st.caption(
+                f"Sagitta = |R| − √(R² − (L/2)²)  ≈  L²/(8R) = κ·L²/8.  "
+                f"With L = {substrate_length:.2f} mm and R = {R_mm:.2f} mm "
+                f"→ sagitta = {sagitta_mm*1e3:.4f} µm "
+                f"= {sagitta_nm:.1f} nm."
+            )
+
+    st.caption(
+        "**PV interpretation:** the sagitta is the peak-to-valley height of "
+        "the bent surface over the substrate length — i.e. the maximum "
+        "deviation from the chord (flat reference). It is exactly the PV "
+        "figure you would measure over that aperture on an interferometer "
+        "or optical flat."
+    )
+
+    # ------------------------------------------------------------------
+    # Stress vs depth plot  (x/y swapped: depth on x, stress on y)
+    # ------------------------------------------------------------------
     fig = go.Figure()
     for label in df_stress["label"].unique():
         sub = df_stress[df_stress["label"] == label]
         fig.add_trace(go.Scatter(
-            x=sub["z_mm"],              # was y=sub["z_mm"]
-            y=sub["sigma_MPa"],         # was x=sub["sigma_MPa"]
+            x=sub["z_mm"],
+            y=sub["sigma_MPa"],
             mode="lines",
             name=label,
             line=dict(width=2),
         ))
 
-    # Layer interfaces — now VERTICAL lines (depth lives on x-axis)
     z_if = 0.0
     for l in layers:
         fig.add_vline(x=z_if, line_dash="dash", line_color="grey", opacity=0.5)
@@ -239,7 +309,7 @@ else:
         title="Thermal stress vs. depth",
         xaxis_title="Depth z [mm]   (0 = bottom of first active layer)",
         yaxis_title="Stress σ [MPa]   (positive = tensile)",
-        xaxis=dict(autorange="reversed"),   # depth increases downward → left→right
+        xaxis=dict(autorange="reversed"),
         height=600,
         template="plotly_white",
     )
