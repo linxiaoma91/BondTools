@@ -17,13 +17,13 @@ MATERIALS = {
     "Y2O3":                        {"E": 170.0, "nu": 0.30, "alpha": 7.0e-6},
 }
 
-# Default values for the 5 fixed layers: (name, material, thickness_mm, active)
+# Default values for the 5 fixed layers
 DEFAULT_LAYERS = [
-    ("Substrate", "Strontium titanate (SrTiO3)", 5.000, True),
-    ("Layer 1",   "Fused silica (SiO2)",         0.005, True),
-    ("Layer 2",   "TiO2 (rutile)",               0.010, True),
-    ("Layer 3",   "Fused silica (SiO2)",         0.005, True),
-    ("Layer 4",   "Ta2O5",                       0.005, False),
+    ("Strontium titanate (SrTiO3)", 5.000, True),   # substrate
+    ("Fused silica (SiO2)",         0.005, True),
+    ("TiO2 (rutile)",               0.010, True),
+    ("Fused silica (SiO2)",         0.005, True),
+    ("Ta2O5",                       0.005, False),  # inactive by default
 ]
 
 # ----------------------------------------------------------------------
@@ -43,8 +43,7 @@ def reset_layer(i: int) -> None:
 # 3. Session-state initialisation for the 5 fixed layers
 # ----------------------------------------------------------------------
 if "initialized" not in st.session_state:
-    for i, (name, mat, thick, active) in enumerate(DEFAULT_LAYERS):
-        st.session_state[f"name_{i}"]   = name
+    for i, (mat, thick, active) in enumerate(DEFAULT_LAYERS):
         st.session_state[f"mat_{i}"]    = mat
         st.session_state[f"E_{i}"]      = MATERIALS[mat]["E"]
         st.session_state[f"alpha_{i}"]  = MATERIALS[mat]["alpha"] * 1e6
@@ -59,7 +58,7 @@ st.set_page_config(page_title="Multilayer Thermal Stress", layout="wide")
 st.title("Multilayer Thermal Stress Calculator")
 st.markdown(
     "First-order Timoshenko multilayer model. "
-    "**Name, E and CTE can be edited per layer** — E/CTE defaults come from the material database."
+    "**E and CTE can be edited per layer** — defaults come from the material database."
 )
 
 with st.sidebar:
@@ -87,9 +86,7 @@ for i in range(5):
     with c0:
         active = st.checkbox(f"Layer {i + 1}", key=f"active_{i}")
     with c1:
-        # Build a human-readable expander title from the current state
         title = (
-            f"**{st.session_state[f'name_{i}']}** — "
             f"{st.session_state[f'mat_{i}']} — "
             f"{st.session_state[f'thick_{i}'] * 1000:.2f} µm"
         )
@@ -102,14 +99,8 @@ for i in range(5):
                 args=(i,),
             )
 
-            col_name, col_mat, col_E, col_cte, col_t = st.columns([2, 2.2, 1.2, 1.2, 1.3])
-            with col_name:
-                st.text_input(
-                    "Layer name",
-                    key=f"name_{i}",
-                    help="Shown in the plot legend and summary table.",
-                )
-            with col_mat:
+            col1, col2, col3, col4 = st.columns(4)
+            with col1:
                 st.selectbox(
                     "Material",
                     options=list(MATERIALS.keys()),
@@ -117,21 +108,21 @@ for i in range(5):
                     on_change=update_from_material,
                     args=(i,),
                 )
-            with col_E:
+            with col2:
                 st.number_input(
                     "E [GPa]",
                     key=f"E_{i}",
                     min_value=0.1, max_value=3000.0,
                     step=1.0, format="%.2f",
                 )
-            with col_cte:
+            with col3:
                 st.number_input(
                     "CTE [10⁻⁶ / K]",
                     key=f"alpha_{i}",
                     min_value=-100.0, max_value=200.0,
                     step=0.1, format="%.3f",
                 )
-            with col_t:
+            with col4:
                 st.number_input(
                     "Thickness [mm]",
                     key=f"thick_{i}",
@@ -142,11 +133,10 @@ for i in range(5):
     if active:
         layers.append({
             "idx":       i + 1,
-            "name":      st.session_state[f"name_{i}"] or f"Layer {i + 1}",
             "material":  st.session_state[f"mat_{i}"],
-            "E":         st.session_state[f"E_{i}"],              # GPa
-            "alpha":     st.session_state[f"alpha_{i}"] * 1e-6,   # 1/K
-            "thickness": st.session_state[f"thick_{i}"],          # mm
+            "E":         st.session_state[f"E_{i}"],          # GPa
+            "alpha":     st.session_state[f"alpha_{i}"] * 1e-6,  # 1/K
+            "thickness": st.session_state[f"thick_{i}"],      # mm
         })
 
 # ----------------------------------------------------------------------
@@ -178,7 +168,7 @@ def compute_stress_profile(layers, delta_T):
     for i, layer in enumerate(layers):
         z_layer   = np.linspace(z_mid[i] - t[i] / 2, z_mid[i] + t[i] / 2, 51)
         sig_layer = E[i] * (eps0 + kappa * (z_layer - c) - alpha[i] * delta_T) / 1e6
-        label     = layer["name"]
+        label     = f"Layer {layer['idx']}: {layer['material']}"
         z_s.extend(z_layer * 1e3)
         sig_s.extend(sig_layer)
         lab_s.extend([label] * len(z_layer))
@@ -220,7 +210,6 @@ else:
         xaxis_title="Stress σ [MPa]   (positive = tensile)",
         yaxis_title="Depth z [mm]   (0 = bottom of first active layer)",
         yaxis=dict(autorange="reversed"),
-        legend_title="Layer",
         height=600,
         template="plotly_white",
     )
@@ -229,14 +218,14 @@ else:
     with st.expander("Per-layer summary"):
         summary = []
         for l in layers:
-            sub = df_stress[df_stress["label"] == l["name"]]
+            sub = df_stress[df_stress["label"] == f"Layer {l['idx']}: {l['material']}"]
             summary.append({
-                "Layer":          l["name"],
-                "Material":       l["material"],
-                "E [GPa]":        l["E"],
-                "CTE [10⁻⁶/K]":   l["alpha"] * 1e6,
+                "Layer":         l["idx"],
+                "Material":      l["material"],
+                "E [GPa]":       l["E"],
+                "CTE [10⁻⁶/K]":  l["alpha"] * 1e6,
                 "Thickness [mm]": l["thickness"],
-                "σ_min [MPa]":    sub["sigma_MPa"].min(),
-                "σ_max [MPa]":    sub["sigma_MPa"].max(),
+                "σ_min [MPa]":   sub["sigma_MPa"].min(),
+                "σ_max [MPa]":   sub["sigma_MPa"].max(),
             })
         st.dataframe(pd.DataFrame(summary), use_container_width=True)
