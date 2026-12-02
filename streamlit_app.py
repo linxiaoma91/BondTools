@@ -255,7 +255,7 @@ else:
         template="plotly_white",
     )
     st.plotly_chart(fig, use_container_width=True)
-
+    
     with st.expander("Per-layer summary"):
         summary = []
         for l in layers:
