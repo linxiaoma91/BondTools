@@ -152,7 +152,7 @@ for i in range(5):
             E_val  = st.session_state[f"E_{i}"]
             nu_val = st.session_state[f"nu_{i}"]
             E_biax = E_val / (1.0 - nu_val) if nu_val < 1.0 else float("inf")
-            st.caption(f"Biaxial modulus E/(1-ν) = **{E_biax:.2f} GPa**")
+            #st.caption(f"Biaxial modulus E/(1-ν) = **{E_biax:.2f} GPa**")
 
     if active:
         layers.append({
