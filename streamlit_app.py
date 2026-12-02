@@ -80,7 +80,10 @@ st.markdown(
     "All calculations use the **biaxial modulus** `E_biax = E / (1 - ν)`."
 )
 
-delta_T = st.number_input(
+
+dT_col, _, _ = st.columns(3)
+
+delta_T = dT_col.number_input(
     "Temperature change ΔT [K]",
     min_value=-1000.0, max_value=1000.0,
     value=120.0, step=10.0,
