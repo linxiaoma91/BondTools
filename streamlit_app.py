@@ -107,7 +107,7 @@ for i in range(5):
             f"{st.session_state[f'mat_{i}']} — "
             f"{st.session_state[f'thick_{i}']:.2f} mm"
         )
-        with st.expander(title, expanded=(i < 0)):
+        with st.expander(title, expanded=(i < 1)):
             st.button(
                 "↺ Reset E, ν and CTE to material defaults",
                 key=f"reset_btn_{i}",
