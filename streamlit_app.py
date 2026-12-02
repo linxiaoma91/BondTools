@@ -269,13 +269,6 @@ else:
     with col_info:
         if warning_msg is not None:
             st.warning(warning_msg)
-        elif np.isfinite(sagitta_nm):
-            st.caption(
-                f"Sagitta = |R| − √(R² − (L/2)²)  ≈  L²/(8R) = κ·L²/8.  "
-                f"With L = {substrate_length:.2f} mm and R = {R_mm:.2f} mm "
-                f"→ sagitta = {sagitta_mm*1e3:.4f} µm "
-                f"= {sagitta_nm:.1f} nm."
-            )
 
     st.caption(
         "**PV interpretation:** the sagitta is the peak-to-valley height of "
