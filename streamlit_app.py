@@ -221,7 +221,7 @@ else:
     # NEW: Stack deformation — sagitta (PV) over a given substrate length
     # ------------------------------------------------------------------
     st.subheader("Stack deformation over substrate length")
-    col_len, col_sag, col_info = st.columns([1, 1, 1])
+    col_len, _, col_sag, col_info = st.columns([1, 1, 1, 1])
 
     with col_len:
         substrate_length = st.number_input(
