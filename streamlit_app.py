@@ -39,10 +39,10 @@ MATERIALS = {
 
 # Default values for the 5 fixed layers
 DEFAULT_LAYERS = [
-    ("Strontiumtitanat", 5.000, True),   # substrate
-    ("Kieselglas",       0.005, True),
-    ("N-BK7",            0.010, True),
-    ("Kieselglas",       0.005, True),
+    ("Kieselglas",     5.000, True),   # substrate
+    ("α-SiC",          0.005, True),
+    ("N-BK7",            0.010, False),
+    ("Kieselglas",       0.005, False),
     ("Chrom",            0.005, False),
 ]
 
