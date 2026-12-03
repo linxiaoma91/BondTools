@@ -28,12 +28,12 @@ pages = {
     "Calculators": [thermal_page],
     "Resources": [about_page],   # second page triggers the nav bar
 }
-    ],
+
     # You can add more sections later, e.g.:
     # "Resources": [
     #     st.Page("app_pages/about.py", title="About", icon=":material/info:"),
     # ],
-}
+
 
 # 4. Build the navigation and run the selected page
 #    position="sidebar" is the default and creates your vertical navbar.
