@@ -397,9 +397,9 @@ else:
     )
 
     st.download_button(
-        label="⬇️ Download plotted data as TSV",
+        label="⬇️ Download plotted data as CSV",
         data=tsv_bytes,
-        file_name="thermal_stress_profile.tsv",
+        file_name="thermal_stress_profile.csv",
         mime="text/tab-separated-values",
         help=(
             "Tab-separated, comma as decimal separator (German/European "
