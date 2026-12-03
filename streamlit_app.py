@@ -385,11 +385,13 @@ else:
     # NEW: CSV export of the plotted data
     # ------------------------------------------------------------------
     csv_bytes = (
-        df_stress.rename(columns={
+        df_stress
+        .rename(columns={
             "z_mm":      "depth_mm",
-            "sigma_MPa": "stress_MPa",
             "label":     "layer",
+            "sigma_MPa": "stress_MPa",
         })
+        [[ "depth_mm", "stress_MPa", "layer" ]]
         .to_csv(index=False)
         .encode("utf-8")
     )
