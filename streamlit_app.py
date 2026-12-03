@@ -131,7 +131,7 @@ if "initialized" not in st.session_state:
 # ----------------------------------------------------------------------
 # 7. Streamlit UI
 # ----------------------------------------------------------------------
-st.title("Multilayer Thermal Stress Calculator")
+st.title("Multilayer Thermal Stress Calculator XD")
 st.markdown(
     "First-order Timoshenko multilayer model. "
     "**E, ν and CTE can be edited per layer** — defaults come from the material database "
