@@ -136,8 +136,8 @@ for i, (mat, thick, active) in enumerate(DEFAULT_LAYERS):
 st.title("Multilayer Thermal Stress Calculator")
 st.markdown(
     "First-order Timoshenko multilayer model. "
-    "**E, ν and CTE can be edited per layer** — defaults come from the material database "
-    "All calculations use the **biaxial modulus** `E_biax = E / (1 - ν)`."
+    "**E, ν and CTE can be edited per layer** — defaults come from the material database. "
+    "All calculations use the **biaxial modulus** `E' = E / (1 - ν)`."
 )
 
 dT_col, _, _ = st.columns(3)
