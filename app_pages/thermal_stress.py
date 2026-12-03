@@ -137,7 +137,6 @@ st.title("Multilayer Thermal Stress Calculator")
 st.markdown(
     "First-order Timoshenko multilayer model. "
     "**E, ν and CTE can be edited per layer** — defaults come from the material database "
-    f"(`{DATA_FILE.name}`). "
     "All calculations use the **biaxial modulus** `E_biax = E / (1 - ν)`."
 )
 
