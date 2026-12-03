@@ -340,25 +340,28 @@ else:
 
         # 2) explicit marker at the mid-depth of the layer
         #    -> this dot is always visible, even for nm-thick layers
-        mid = sub.iloc[len(sub) // 2]
-        fig.add_trace(go.Scatter(
-            x=[mid["z_mm"]],
-            y=[mid["sigma_MPa"]],
-            mode="markers",
-            marker=dict(
-                size=10,
-                symbol=SYMBOLS[k % len(SYMBOLS)],
-                line=dict(width=1, color="white"),
-            ),
-            name=label,
-            legendgroup=label,
-            showlegend=False,
-            hovertemplate=(
-                f"<b>{label}</b><br>"
-                "z = %{x:.6f} mm<br>"
-                "σ = %{y:.2f} MPa<extra></extra>"
-            ),
-        ))
+        THIN_THRESHOLD_MM = 0.1
+        
+        if label_to_thickness.get(label, float("inf")) < THIN_THRESHOLD_MM:
+            mid = sub.iloc[len(sub) // 2]
+            fig.add_trace(go.Scatter(
+                x=[mid["z_mm"]],
+                y=[mid["sigma_MPa"]],
+                mode="markers",
+                marker=dict(
+                    size=10,
+                    symbol=SYMBOLS[k % len(SYMBOLS)],
+                    line=dict(width=1, color="white"),
+                ),
+                name=label,
+                legendgroup=label,
+                showlegend=False,
+                hovertemplate=(
+                    f"<b>{label}</b><br>"
+                    "z = %{x:.6f} mm<br>"
+                    "σ = %{y:.2f} MPa<extra></extra>"
+                ),
+            ))
 
     z_if = 0.0
     for l in layers:
