@@ -62,12 +62,10 @@ def on_unit_change(i: int) -> None:
     old_unit = st.session_state[f"prev_unit_{i}"]
     if new_unit == old_unit:
         return
-    # Read current value in mm
     if old_unit == "mm":
         thick_mm = st.session_state[f"thick_mm_{i}"]
     else:
         thick_mm = st.session_state[f"thick_nm_{i}"] * 1e-6
-    # Write into the newly selected unit's widget key
     if new_unit == "mm":
         st.session_state[f"thick_mm_{i}"] = thick_mm
     else:
@@ -127,7 +125,6 @@ for i in range(5):
     with c0:
         active = st.checkbox(f"Layer {i + 1}", key=f"active_{i}")
     with c1:
-        # Title uses the currently selected unit
         if st.session_state[f"unit_{i}"] == "mm":
             thick_disp = f"{st.session_state[f'thick_mm_{i}']:.3f} mm"
         else:
@@ -182,9 +179,7 @@ for i in range(5):
                         min_value=0.1, max_value=1e8,
                         step=1.0, format="%.1f",
                     )
-
             with col6:
-                # --- NEW: unit toggle ---
                 st.radio(
                     "Unit",
                     options=["mm", "nm"],
@@ -193,15 +188,12 @@ for i in range(5):
                     on_change=on_unit_change,
                     args=(i,),
                 )
-                
 
             E_val  = st.session_state[f"E_{i}"]
             nu_val = st.session_state[f"nu_{i}"]
             E_biax = E_val / (1.0 - nu_val) if nu_val < 1.0 else float("inf")
-            # st.caption(f"Biaxial modulus E/(1-ν) = **{E_biax:.2f} GPa**")
 
     if active:
-        # Convert whatever is currently displayed back to mm for the solver
         if st.session_state[f"unit_{i}"] == "mm":
             thick_mm = st.session_state[f"thick_mm_{i}"]
         else:
@@ -216,7 +208,7 @@ for i in range(5):
         })
 
 # ----------------------------------------------------------------------
-# 6. Core calculation  (unchanged)
+# 6. Core calculation
 # ----------------------------------------------------------------------
 def compute_stress_profile(layers, delta_T):
     n     = len(layers)
@@ -255,7 +247,7 @@ def compute_stress_profile(layers, delta_T):
     return df, c * 1e3, kappa
 
 # ----------------------------------------------------------------------
-# 7. Results and plot  (unchanged)
+# 7. Results and plot
 # ----------------------------------------------------------------------
 if len(layers) == 0:
     st.warning("Please activate at least one layer.")
@@ -320,9 +312,21 @@ else:
         "or optical flat."
     )
 
+    # ------------------------------------------------------------------
+    # Stress vs depth plot
+    #   thick layers (≥ 0.1 mm): continuous line only
+    #   thin  layers (< 0.1 mm): line + mid-depth marker
+    # ------------------------------------------------------------------
     SYMBOLS = ["circle", "square", "diamond",
                "triangle-up", "triangle-down",
                "cross", "x", "star"]
+    THIN_THRESHOLD_MM = 0.1
+
+    # label -> thickness in mm, so we can decide per trace
+    label_to_thickness = {
+        f"Layer {l['idx']}: {l['material']}": l["thickness"]
+        for l in layers
+    }
 
     fig = go.Figure()
     for k, label in enumerate(df_stress["label"].unique()):
@@ -338,15 +342,7 @@ else:
             legendgroup=label,
         ))
 
-        # 2) explicit marker at the mid-depth of the layer
-        #    -> this dot is always visible, even for nm-thick layers
-        THIN_THRESHOLD_MM = 0.1
-
-        label_to_thickness = {
-        f"Layer {l['idx']}: {l['material']}": l["thickness"]
-        for l in layers
-        }
-        
+        # 2) mid-depth marker — only for thin layers
         if label_to_thickness.get(label, float("inf")) < THIN_THRESHOLD_MM:
             mid = sub.iloc[len(sub) // 2]
             fig.add_trace(go.Scatter(
@@ -376,7 +372,7 @@ else:
 
     fig.update_layout(
         title="Thermal stress vs. depth "
-              "(markers show a data point at each layer's mid-depth)",
+              "(markers = mid-depth of layers thinner than 0.1 mm)",
         xaxis_title="Depth z [mm]   (0 = bottom of first active layer)",
         yaxis_title="Stress σ [MPa]   (positive = tensile)",
         xaxis=dict(autorange="reversed"),
@@ -384,6 +380,30 @@ else:
         template="plotly_white",
     )
     st.plotly_chart(fig, use_container_width=True)
+
+    # ------------------------------------------------------------------
+    # NEW: CSV export of the plotted data
+    # ------------------------------------------------------------------
+    csv_bytes = (
+        df_stress.rename(columns={
+            "z_mm":      "depth_mm",
+            "label":     "layer",
+            "sigma_MPa": "stress_MPa",
+        })
+        .to_csv(index=False)
+        .encode("utf-8")
+    )
+
+    st.download_button(
+        label="⬇️ Download plotted data as CSV",
+        data=csv_bytes,
+        file_name="thermal_stress_profile.csv",
+        mime="text/csv",
+        help=(
+            "One row per (layer, depth) sample — exactly the data drawn in "
+            "the plot above. Depth is in mm, stress in MPa."
+        ),
+    )
 
     with st.expander("Per-layer summary", expanded=True):
         summary = []
