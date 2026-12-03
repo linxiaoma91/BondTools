@@ -112,22 +112,23 @@ def on_unit_change(i: int) -> None:
 # ----------------------------------------------------------------------
 # 6. Session-state initialisation
 # ----------------------------------------------------------------------
-if "initialized" not in st.session_state:
-    for i, (mat, thick, active) in enumerate(DEFAULT_LAYERS):
-        # Defensive: if the JSON no longer contains a default material,
-        # fall back to the first available one so the app still starts.
-        if mat not in MATERIALS:
-            mat = next(iter(MATERIALS))
-        st.session_state[f"mat_{i}"]       = mat
-        st.session_state[f"E_{i}"]         = MATERIALS[mat]["E"]
-        st.session_state[f"nu_{i}"]        = MATERIALS[mat]["nu"]
-        st.session_state[f"alpha_{i}"]     = MATERIALS[mat]["alpha"] * 1e6
-        st.session_state[f"thick_mm_{i}"]  = thick
-        st.session_state[f"thick_nm_{i}"]  = thick * 1e6
-        st.session_state[f"unit_{i}"]      = "mm"
-        st.session_state[f"prev_unit_{i}"] = "mm"
-        st.session_state[f"active_{i}"]    = active
-    st.session_state["initialized"] = True
+for i, (mat, thick, active) in enumerate(DEFAULT_LAYERS):
+    if mat not in MATERIALS:
+        mat = next(iter(MATERIALS))
+    defaults = {
+        f"mat_{i}":       mat,
+        f"E_{i}":         MATERIALS[mat]["E"],
+        f"nu_{i}":        MATERIALS[mat]["nu"],
+        f"alpha_{i}":     MATERIALS[mat]["alpha"] * 1e6,
+        f"thick_mm_{i}":  thick,
+        f"thick_nm_{i}":  thick * 1e6,
+        f"unit_{i}":      "mm",
+        f"prev_unit_{i}": "mm",
+        f"active_{i}":    active,
+    }
+    for key, value in defaults.items():
+        if key not in st.session_state:
+            st.session_state[key] = value
 
 # ----------------------------------------------------------------------
 # 7. Streamlit UI
