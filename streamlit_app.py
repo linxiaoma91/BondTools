@@ -56,17 +56,38 @@ def update_from_material(i: int) -> None:
 def reset_layer(i: int) -> None:
     update_from_material(i)
 
+def on_unit_change(i: int) -> None:
+    """Convert the stored thickness value when the user toggles mm <-> nm."""
+    new_unit = st.session_state[f"unit_{i}"]
+    old_unit = st.session_state[f"prev_unit_{i}"]
+    if new_unit == old_unit:
+        return
+    # Read current value in mm
+    if old_unit == "mm":
+        thick_mm = st.session_state[f"thick_mm_{i}"]
+    else:
+        thick_mm = st.session_state[f"thick_nm_{i}"] * 1e-6
+    # Write into the newly selected unit's widget key
+    if new_unit == "mm":
+        st.session_state[f"thick_mm_{i}"] = thick_mm
+    else:
+        st.session_state[f"thick_nm_{i}"] = thick_mm * 1e6
+    st.session_state[f"prev_unit_{i}"] = new_unit
+
 # ----------------------------------------------------------------------
 # 3. Session-state initialisation
 # ----------------------------------------------------------------------
 if "initialized" not in st.session_state:
     for i, (mat, thick, active) in enumerate(DEFAULT_LAYERS):
-        st.session_state[f"mat_{i}"]    = mat
-        st.session_state[f"E_{i}"]      = MATERIALS[mat]["E"]
-        st.session_state[f"nu_{i}"]     = MATERIALS[mat]["nu"]
-        st.session_state[f"alpha_{i}"]  = MATERIALS[mat]["alpha"] * 1e6
-        st.session_state[f"thick_{i}"]  = thick
-        st.session_state[f"active_{i}"] = active
+        st.session_state[f"mat_{i}"]       = mat
+        st.session_state[f"E_{i}"]         = MATERIALS[mat]["E"]
+        st.session_state[f"nu_{i}"]        = MATERIALS[mat]["nu"]
+        st.session_state[f"alpha_{i}"]     = MATERIALS[mat]["alpha"] * 1e6
+        st.session_state[f"thick_mm_{i}"]  = thick
+        st.session_state[f"thick_nm_{i}"]  = thick * 1e6
+        st.session_state[f"unit_{i}"]      = "mm"
+        st.session_state[f"prev_unit_{i}"] = "mm"
+        st.session_state[f"active_{i}"]    = active
     st.session_state["initialized"] = True
 
 # ----------------------------------------------------------------------
@@ -80,7 +101,6 @@ st.markdown(
     "All calculations use the **biaxial modulus** `E_biax = E / (1 - ν)`."
 )
 
-
 dT_col, _, _ = st.columns(3)
 
 delta_T = dT_col.number_input(
@@ -93,7 +113,8 @@ dT_col.caption("Positive ΔT = heating, negative = cooling from deposition tempe
 st.header("Layer stack")
 st.caption(
     "Tick the boxes to include layers. The first active layer is treated as the substrate. "
-    "CTE input is in units of 10⁻⁶ / K (ppm/K). ν is dimensionless."
+    "CTE input is in units of 10⁻⁶ / K (ppm/K). ν is dimensionless. "
+    "Thickness can be entered in **mm or nm** (toggle per layer)."
 )
 
 # ----------------------------------------------------------------------
@@ -106,10 +127,13 @@ for i in range(5):
     with c0:
         active = st.checkbox(f"Layer {i + 1}", key=f"active_{i}")
     with c1:
-        title = (
-            f"{st.session_state[f'mat_{i}']} — "
-            f"{st.session_state[f'thick_{i}']:.2f} mm"
-        )
+        # Title uses the currently selected unit
+        if st.session_state[f"unit_{i}"] == "mm":
+            thick_disp = f"{st.session_state[f'thick_mm_{i}']:.3f} mm"
+        else:
+            thick_disp = f"{st.session_state[f'thick_nm_{i}']:.1f} nm"
+        title = f"{st.session_state[f'mat_{i}']} — {thick_disp}"
+
         with st.expander(title, expanded=(i < 2)):
             st.button(
                 "↺ Reset E, ν and CTE to material defaults",
@@ -146,29 +170,50 @@ for i in range(5):
                     step=0.1, format="%.3f",
                 )
             with col5:
-                st.number_input(
-                    "Thickness [mm]", key=f"thick_{i}",
-                    min_value=1e-6, max_value=100.0,
-                    step=0.001, format="%.5f",
+                # --- NEW: unit toggle ---
+                st.radio(
+                    "Unit",
+                    options=["mm", "nm"],
+                    key=f"unit_{i}",
+                    horizontal=True,
+                    on_change=on_unit_change,
+                    args=(i,),
                 )
+                if st.session_state[f"unit_{i}"] == "mm":
+                    st.number_input(
+                        "Thickness [mm]", key=f"thick_mm_{i}",
+                        min_value=1e-6, max_value=100.0,
+                        step=0.001, format="%.5f",
+                    )
+                else:
+                    st.number_input(
+                        "Thickness [nm]", key=f"thick_nm_{i}",
+                        min_value=0.1, max_value=1e8,
+                        step=1.0, format="%.1f",
+                    )
 
             E_val  = st.session_state[f"E_{i}"]
             nu_val = st.session_state[f"nu_{i}"]
             E_biax = E_val / (1.0 - nu_val) if nu_val < 1.0 else float("inf")
-            #st.caption(f"Biaxial modulus E/(1-ν) = **{E_biax:.2f} GPa**")
+            # st.caption(f"Biaxial modulus E/(1-ν) = **{E_biax:.2f} GPa**")
 
     if active:
+        # Convert whatever is currently displayed back to mm for the solver
+        if st.session_state[f"unit_{i}"] == "mm":
+            thick_mm = st.session_state[f"thick_mm_{i}"]
+        else:
+            thick_mm = st.session_state[f"thick_nm_{i}"] * 1e-6
         layers.append({
             "idx":       i + 1,
             "material":  st.session_state[f"mat_{i}"],
             "E":         st.session_state[f"E_{i}"],
             "nu":        st.session_state[f"nu_{i}"],
             "alpha":     st.session_state[f"alpha_{i}"] * 1e-6,
-            "thickness": st.session_state[f"thick_{i}"],
+            "thickness": thick_mm,
         })
-        
+
 # ----------------------------------------------------------------------
-# 6. Core calculation
+# 6. Core calculation  (unchanged)
 # ----------------------------------------------------------------------
 def compute_stress_profile(layers, delta_T):
     n     = len(layers)
@@ -207,7 +252,7 @@ def compute_stress_profile(layers, delta_T):
     return df, c * 1e3, kappa
 
 # ----------------------------------------------------------------------
-# 7. Results and plot
+# 7. Results and plot  (unchanged)
 # ----------------------------------------------------------------------
 if len(layers) == 0:
     st.warning("Please activate at least one layer.")
@@ -220,9 +265,6 @@ else:
     col3.metric("Radius of curvature",
                 f"{(1 / kappa if kappa != 0 else np.inf):.3f} m")
 
-    # ------------------------------------------------------------------
-    # NEW: Stack deformation — sagitta (PV) over a given substrate length
-    # ------------------------------------------------------------------
     st.subheader("Stack deformation over substrate length")
     col_len, _, col_sag, col_info = st.columns([1, 1, 1, 1])
 
@@ -233,7 +275,6 @@ else:
             value=25.0, step=1.0, format="%.2f",
         )
 
-    # Radius in mm  (kappa is in 1/m, so R_m = 1/|kappa|, R_mm = 1000/|kappa|)
     if kappa == 0:
         R_mm = float("inf")
         sagitta_mm = 0.0
@@ -250,7 +291,6 @@ else:
                 f"2·|R| = {2*R_mm:.4f} mm — no circular arc can span that chord."
             )
         elif half_L / R_mm < 1e-4:
-            # Numerically stable small-deflection approximation: L² / (8R)
             sagitta_mm = substrate_length ** 2 / (8.0 * R_mm)
             sagitta_nm = sagitta_mm * 1e6
             warning_msg = None
@@ -277,9 +317,6 @@ else:
         "or optical flat."
     )
 
-    # ------------------------------------------------------------------
-    # Stress vs depth plot  (x/y swapped: depth on x, stress on y)
-    # ------------------------------------------------------------------
     fig = go.Figure()
     for label in df_stress["label"].unique():
         sub = df_stress[df_stress["label"] == label]
