@@ -387,8 +387,8 @@ else:
     csv_bytes = (
         df_stress.rename(columns={
             "z_mm":      "depth_mm",
-            "label":     "layer",
             "sigma_MPa": "stress_MPa",
+            "label":     "layer",
         })
         .to_csv(index=False)
         .encode("utf-8")
