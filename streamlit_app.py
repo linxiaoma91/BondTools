@@ -17,10 +17,17 @@ thermal_page = st.Page(
 
 # 3. Group pages into sections (optional, but recommended for organization)
 #    Passing a dictionary creates labeled sections in the sidebar.
+# In streamlit_app.py, before building the pages dict:
+about_page = st.Page(
+    "app_pages/about.py",
+    title="About",
+    icon=":material/info:",
+)
+
 pages = {
-    "Calculators": [
-        thermal_page,
-        # other_app_page,
+    "Calculators": [thermal_page],
+    "Resources": [about_page],   # second page triggers the nav bar
+}
     ],
     # You can add more sections later, e.g.:
     # "Resources": [
