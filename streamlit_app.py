@@ -341,6 +341,11 @@ else:
         # 2) explicit marker at the mid-depth of the layer
         #    -> this dot is always visible, even for nm-thick layers
         THIN_THRESHOLD_MM = 0.1
+
+        label_to_thickness = {
+        f"Layer {l['idx']}: {l['material']}": l["thickness"]
+        for l in layers
+        }
         
         if label_to_thickness.get(label, float("inf")) < THIN_THRESHOLD_MM:
             mid = sub.iloc[len(sub) // 2]
