@@ -371,8 +371,7 @@ else:
     fig.add_vline(x=z_if, line_dash="dash", line_color="grey", opacity=0.5)
 
     fig.update_layout(
-        title="Thermal stress vs. depth "
-              "(markers = mid-depth of layers thinner than 0.1 mm)",
+        title="Thermal stress vs. depth ",
         xaxis_title="Depth z [mm]   (0 = bottom of first active layer)",
         yaxis_title="Stress σ [MPa]   (positive = tensile)",
         xaxis=dict(autorange="reversed"),
