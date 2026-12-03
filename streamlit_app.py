@@ -384,26 +384,27 @@ else:
     # ------------------------------------------------------------------
     # NEW: CSV export of the plotted data
     # ------------------------------------------------------------------
-    csv_bytes = (
+    tsv_bytes = (
         df_stress
         .rename(columns={
             "z_mm":      "depth_mm",
             "label":     "layer",
             "sigma_MPa": "stress_MPa",
         })
-        [[ "depth_mm", "stress_MPa", "layer" ]]
-        .to_csv(index=False)
+        [["depth_mm", "stress_MPa", "layer"]]
+        .to_csv(index=False, sep="\t", decimal=",", encoding="utf-8")
         .encode("utf-8")
     )
 
     st.download_button(
-        label="⬇️ Download plotted data as CSV",
-        data=csv_bytes,
-        file_name="thermal_stress_profile.csv",
-        mime="text/csv",
+        label="⬇️ Download plotted data as TSV",
+        data=tsv_bytes,
+        file_name="thermal_stress_profile.tsv",
+        mime="text/tab-separated-values",
         help=(
-            "One row per (layer, depth) sample — exactly the data drawn in "
-            "the plot above. Depth is in mm, stress in MPa."
+            "Tab-separated, comma as decimal separator (German/European "
+            "locale friendly). Depth is in mm, stress in MPa. "
+            "One row per (layer, depth) sample — exactly the plotted data."
         ),
     )
 
