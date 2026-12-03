@@ -1,41 +1,66 @@
 import streamlit as st
 
-# 1. Set the page config once for the whole site
+# ----------------------------------------------------------------------
+# 1. Page config — must be the first st.* call, once for the whole site
+# ----------------------------------------------------------------------
 st.set_page_config(page_title="Engineering Tools", layout="wide")
 
-# 2. Define your pages with st.Page
-#    Use titles and icons to make the navigation clear.
+
+# ----------------------------------------------------------------------
+# 2. (Optional) Define a page inline as a function.
+#    This avoids creating a separate file just to have a second page,
+#    which is what makes the navigation bar appear.
+#    Replace this with a real file later, e.g.:
+#        about_page = st.Page("app_pages/about.py", title="About", ...)
+# ----------------------------------------------------------------------
+def about() -> None:
+    st.title("About")
+    st.markdown(
+        "A small collection of engineering calculators. "
+        "Use the sidebar to switch between tools."
+    )
+
+
+# ----------------------------------------------------------------------
+# 3. Define your pages with st.Page
+# ----------------------------------------------------------------------
 thermal_page = st.Page(
     "app_pages/thermal_stress.py",
     title="Thermal Stress",
     icon=":material/thermostat:",
-    default=True,  # This makes it the landing page
+    default=True,  # landing page
 )
 
-# Add other apps as you build them
-# other_app_page = st.Page("app_pages/other_app.py", title="Other App", icon=":material/calculate:")
-
-# 3. Group pages into sections (optional, but recommended for organization)
-#    Passing a dictionary creates labeled sections in the sidebar.
-# In streamlit_app.py, before building the pages dict:
 about_page = st.Page(
-    "app_pages/about.py",
+    about,
     title="About",
     icon=":material/info:",
 )
 
+# Add more apps as you build them, e.g.:
+# other_app_page = st.Page(
+#     "app_pages/other_app.py",
+#     title="Other App",
+#     icon=":material/calculate:",
+# )
+
+
+# ----------------------------------------------------------------------
+# 4. Group pages into sections (renders as labelled groups in the sidebar)
+# ----------------------------------------------------------------------
 pages = {
-    "Calculators": [thermal_page],
-    "Resources": [about_page],   # second page triggers the nav bar
+    "Calculators": [
+        thermal_page,
+        # other_app_page,
+    ],
+    "Resources": [
+        about_page,
+    ],
 }
 
-    # You can add more sections later, e.g.:
-    # "Resources": [
-    #     st.Page("app_pages/about.py", title="About", icon=":material/info:"),
-    # ],
 
-
-# 4. Build the navigation and run the selected page
-#    position="sidebar" is the default and creates your vertical navbar.
+# ----------------------------------------------------------------------
+# 5. Build the navigation and run the selected page
+# ----------------------------------------------------------------------
 pg = st.navigation(pages, position="sidebar", expanded=True)
 pg.run()
