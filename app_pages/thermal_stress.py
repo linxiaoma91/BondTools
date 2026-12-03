@@ -1,4 +1,4 @@
-import json.txt
+#import json.txt
 import json
 from pathlib import Path
 
@@ -58,7 +58,7 @@ def load_materials(path: Path) -> dict:
 # ----------------------------------------------------------------------
 # 2. Streamlit page config (must be the first st.* call)
 # ----------------------------------------------------------------------
-st.set_page_config(page_title="Multilayer Thermal Stress", layout="wide")
+#st.set_page_config(page_title="Multilayer Thermal Stress", layout="wide")
 
 # ----------------------------------------------------------------------
 # 3. Load the material database (with graceful error handling)
