@@ -1,40 +1,76 @@
+import json
+from pathlib import Path
+
 import streamlit as st
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 
 # ----------------------------------------------------------------------
-# 1. Material database (E in GPa, CTE in 1/K, ν dimensionless)
+# 1. Material database (loaded from external JSON file)
 # ----------------------------------------------------------------------
-MATERIALS = {
-    "Kieselglas":          {"E": 72.0,   "nu": 0.17, "alpha": 0.55e-6},
-    "N-BK7":               {"E": 82.0,   "nu": 0.21, "alpha": 8.3e-6},
-    "Silicium":            {"E": 162.0,  "nu": 0.22, "alpha": 2.618e-6},
-    "Lithiumniobat":       {"E": 170.0,  "nu": 0.25, "alpha": 14.0e-6},
-    "B33":                 {"E": 64.0,   "nu": 0.20, "alpha": 3.25e-6},
-    "ULE":                 {"E": 68.0,   "nu": 0.17, "alpha": 0.5e-6},
-    "a-Quarz":             {"E": 95.0,   "nu": 0.08, "alpha": 6.88e-6},
-    "Saphir":              {"E": 400.0,  "nu": 0.23, "alpha": 7.15e-6},
-    "D263":                {"E": 73.0,   "nu": 0.21, "alpha": 7.2e-6},
-    "Chrom":               {"E": 170.0,  "nu": 0.21, "alpha": 4.9e-6},
-    "GaAs":                {"E": 116.0,  "nu": 0.24, "alpha": 5.74e-6},
-    "BTO":                 {"E": 145.0,  "nu": 0.36, "alpha": 5.1e-6},
-    "YAG":                 {"E": 280.0,  "nu": 0.24, "alpha": 7.7e-6},
-    "BBO":                 {"E": 30.0,   "nu": 0.41, "alpha": 36.0e-6},
-    "Diamant":             {"E": 1100.0, "nu": 0.10, "alpha": 1.25e-6},
-    "Calciumfluorid":      {"E": 76.0,   "nu": 0.26, "alpha": 21.1e-6},
-    "Zerodur":             {"E": 90.0,   "nu": 0.24, "alpha": 0},
-    "Galliumphosphid":     {"E": 140.0,  "nu": 0.24, "alpha": 5.3e-6},
-    "Indiumphosphid":      {"E": 70.0,   "nu": 0.20, "alpha": 4.6e-6},
-    "Epotek 301-2":        {"E": 3.0,    "nu": 0.30, "alpha": 61.0e-6},
-    "LBO":                 {"E": 126.0,  "nu": 0.25, "alpha": 27.3e-6},
-    "Magnesiumfluorid":    {"E": 138.0,  "nu": 0.28, "alpha": 13.7e-6},
-    "GGG":                 {"E": 240.0,  "nu": 0.50, "alpha": 8.2e-6},
-    "YIG":                 {"E": 200.0,  "nu": 0.29, "alpha": 10.4e-6},
-    "α-SiC":               {"E": 455.0,  "nu": 0.16, "alpha": 3.8e-6},
-    "Strontiumtitanat":    {"E": 283.0,  "nu": 0.23, "alpha": 8.3e-6},
-}
+# Resolve the path relative to *this script*, not the current working
+# directory, so the app keeps working regardless of where it's launched.
+DATA_FILE = Path(__file__).parent / "materials.json"
+REQUIRED_KEYS = ("E", "nu", "alpha")
 
+
+def load_materials(path: Path) -> dict:
+    """Load and validate the material database.
+
+    Returns {name: {"E": float, "nu": float, "alpha": float}}.
+    Raises FileNotFoundError / ValueError with helpful messages.
+    """
+    if not path.exists():
+        raise FileNotFoundError(f"Material database not found: {path}")
+
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except json.JSONDecodeError as e:
+        raise ValueError(
+            f"Invalid JSON in {path.name} at line {e.lineno}, "
+            f"column {e.colno}: {e.msg}"
+        )
+
+    if not isinstance(data, dict):
+        raise ValueError(f"{path.name} must contain a JSON object at top level.")
+
+    for name, props in data.items():
+        if not isinstance(props, dict):
+            raise ValueError(f"Material '{name}' must be a JSON object.")
+        missing = [k for k in REQUIRED_KEYS if k not in props]
+        if missing:
+            raise ValueError(
+                f"Material '{name}' is missing required key(s): "
+                f"{', '.join(missing)}"
+            )
+        for k in REQUIRED_KEYS:
+            if not isinstance(props[k], (int, float)) or isinstance(props[k], bool):
+                raise ValueError(
+                    f"Material '{name}', key '{k}' must be numeric "
+                    f"(got {type(props[k]).__name__})."
+                )
+    return data
+
+
+# ----------------------------------------------------------------------
+# 2. Streamlit page config (must be the first st.* call)
+# ----------------------------------------------------------------------
+st.set_page_config(page_title="Multilayer Thermal Stress", layout="wide")
+
+# ----------------------------------------------------------------------
+# 3. Load the material database (with graceful error handling)
+# ----------------------------------------------------------------------
+try:
+    MATERIALS = load_materials(DATA_FILE)
+except (FileNotFoundError, ValueError) as e:
+    st.error(f"⚠️ Could not load material database: {e}")
+    st.stop()
+
+# ----------------------------------------------------------------------
+# 4. Default layer stack
+# ----------------------------------------------------------------------
 DEFAULT_LAYERS = [
     ("Kieselglas",     6.350, True),
     ("α-SiC",          6.350, True),
@@ -44,7 +80,7 @@ DEFAULT_LAYERS = [
 ]
 
 # ----------------------------------------------------------------------
-# 2. Callbacks
+# 5. Callbacks
 # ----------------------------------------------------------------------
 def update_from_material(i: int) -> None:
     mat = st.session_state[f"mat_{i}"]
@@ -73,10 +109,14 @@ def on_unit_change(i: int) -> None:
     st.session_state[f"prev_unit_{i}"] = new_unit
 
 # ----------------------------------------------------------------------
-# 3. Session-state initialisation
+# 6. Session-state initialisation
 # ----------------------------------------------------------------------
 if "initialized" not in st.session_state:
     for i, (mat, thick, active) in enumerate(DEFAULT_LAYERS):
+        # Defensive: if the JSON no longer contains a default material,
+        # fall back to the first available one so the app still starts.
+        if mat not in MATERIALS:
+            mat = next(iter(MATERIALS))
         st.session_state[f"mat_{i}"]       = mat
         st.session_state[f"E_{i}"]         = MATERIALS[mat]["E"]
         st.session_state[f"nu_{i}"]        = MATERIALS[mat]["nu"]
@@ -89,13 +129,13 @@ if "initialized" not in st.session_state:
     st.session_state["initialized"] = True
 
 # ----------------------------------------------------------------------
-# 4. Streamlit UI
+# 7. Streamlit UI
 # ----------------------------------------------------------------------
-st.set_page_config(page_title="Multilayer Thermal Stress", layout="wide")
 st.title("Multilayer Thermal Stress Calculator")
 st.markdown(
     "First-order Timoshenko multilayer model. "
-    "**E, ν and CTE can be edited per layer** — defaults come from the material database. "
+    "**E, ν and CTE can be edited per layer** — defaults come from the material database "
+    f"(`{DATA_FILE.name}`). "
     "All calculations use the **biaxial modulus** `E_biax = E / (1 - ν)`."
 )
 
@@ -116,7 +156,7 @@ st.caption(
 )
 
 # ----------------------------------------------------------------------
-# 5. Build the active-layer list
+# 8. Build the active-layer list
 # ----------------------------------------------------------------------
 layers: list[dict] = []
 
@@ -208,7 +248,7 @@ for i in range(5):
         })
 
 # ----------------------------------------------------------------------
-# 6. Core calculation
+# 9. Core calculation
 # ----------------------------------------------------------------------
 def compute_stress_profile(layers, delta_T):
     n     = len(layers)
@@ -247,7 +287,7 @@ def compute_stress_profile(layers, delta_T):
     return df, c * 1e3, kappa
 
 # ----------------------------------------------------------------------
-# 7. Results and plot
+# 10. Results and plot
 # ----------------------------------------------------------------------
 if len(layers) == 0:
     st.warning("Please activate at least one layer.")
@@ -322,7 +362,6 @@ else:
                "cross", "x", "star"]
     THIN_THRESHOLD_MM = 0.1
 
-    # label -> thickness in mm, so we can decide per trace
     label_to_thickness = {
         f"Layer {l['idx']}: {l['material']}": l["thickness"]
         for l in layers
@@ -332,7 +371,6 @@ else:
     for k, label in enumerate(df_stress["label"].unique()):
         sub = df_stress[df_stress["label"] == label]
 
-        # 1) continuous stress profile
         fig.add_trace(go.Scatter(
             x=sub["z_mm"],
             y=sub["sigma_MPa"],
@@ -342,7 +380,6 @@ else:
             legendgroup=label,
         ))
 
-        # 2) mid-depth marker — only for thin layers
         if label_to_thickness.get(label, float("inf")) < THIN_THRESHOLD_MM:
             mid = sub.iloc[len(sub) // 2]
             fig.add_trace(go.Scatter(
@@ -381,7 +418,7 @@ else:
     st.plotly_chart(fig, use_container_width=True)
 
     # ------------------------------------------------------------------
-    # NEW: CSV export of the plotted data
+    # CSV export of the plotted data
     # ------------------------------------------------------------------
     tsv_bytes = (
         df_stress
