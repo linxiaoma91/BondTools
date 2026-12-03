@@ -460,3 +460,15 @@ else:
                 "σ_max [MPa]":    sub["sigma_MPa"].max(),
             })
         st.dataframe(pd.DataFrame(summary), use_container_width=True)
+
+    st.caption(
+        "**Scope & disclaimer.** This tool implements a first-order Timoshenko "
+        "biaxial-plate model: linear-elastic, small-deflection, with "
+        "temperature-independent material properties, no plasticity, creep, "
+        "or interfacial slip. Results are intended for preliminary design and "
+        "trend analysis only and are **not** a substitute for validated FEA, "
+        "measured curvature/stress data, or a qualified engineering review. "
+        "Material data are typical handbook values — verify E, ν and CTE "
+        "against your actual process and supplier data before relying on the "
+        "output. Provided as-is, without warranty of any kind; use at your own risk."
+)
