@@ -142,7 +142,7 @@ for i in range(5):
                 args=(i,),
             )
 
-            col1, col2, col3, col4, col5 = st.columns([1, 1, 1, 1, 1])
+            col1, col2, col3, col4, col5, col6 = st.columns([1, 1, 1, 1, 1, 1])
             with col1:
                 st.selectbox(
                     "Material",
@@ -170,6 +170,20 @@ for i in range(5):
                     step=0.1, format="%.3f",
                 )
             with col5:
+                if st.session_state[f"unit_{i}"] == "mm":
+                    st.number_input(
+                        "Thickness", key=f"thick_mm_{i}",
+                        min_value=1e-6, max_value=100.0,
+                        step=0.001, format="%.5f",
+                    )
+                else:
+                    st.number_input(
+                        "Thickness", key=f"thick_nm_{i}",
+                        min_value=0.1, max_value=1e8,
+                        step=1.0, format="%.1f",
+                    )
+
+            with col6:
                 # --- NEW: unit toggle ---
                 st.radio(
                     "Unit",
@@ -179,18 +193,7 @@ for i in range(5):
                     on_change=on_unit_change,
                     args=(i,),
                 )
-                if st.session_state[f"unit_{i}"] == "mm":
-                    st.number_input(
-                        "Thickness [mm]", key=f"thick_mm_{i}",
-                        min_value=1e-6, max_value=100.0,
-                        step=0.001, format="%.5f",
-                    )
-                else:
-                    st.number_input(
-                        "Thickness [nm]", key=f"thick_nm_{i}",
-                        min_value=0.1, max_value=1e8,
-                        step=1.0, format="%.1f",
-                    )
+                
 
             E_val  = st.session_state[f"E_{i}"]
             nu_val = st.session_state[f"nu_{i}"]
