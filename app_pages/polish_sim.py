@@ -41,7 +41,7 @@ def perform_calculation(inner_rad, outer_rad, w_tool, w_lap, offset):
     lap = np.zeros(tool_size)
     n = 400
     for _ in range(n):
-        lap = rotate(lap, 360 / n, reshape=False, order=3)
+        lap = rotate(lap, 360 / n, reshape=False, order=1)
         lap = lap + tool * total_speed
 
     lap = _gaussian_blur(lap, 5)                          # was cv2.GaussianBlur
