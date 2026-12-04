@@ -1,7 +1,125 @@
 import streamlit as st
+import numpy as np
+import plotly.graph_objects as go
+from scipy.ndimage import rotate
+import cv2
 
-st.title("🧪 Placeholder page")
-st.caption(
-    "This page exists only to test the navigation and session-state "
-    "behaviour of the multi-page app. It will be replaced by a real tool."
-)
+
+@st.cache_data(show_spinner=False)
+def perform_calculation(inner_rad, outer_rad, w_tool, w_lap, offset):
+    tool_size = (255, 255)
+    tool = np.zeros(tool_size)
+    x, y = np.ogrid[:tool_size[0], :tool_size[1]]
+    dist_from_center_tool = np.sqrt(
+        (x - tool_size[0] // 2) ** 2
+        + (y - tool_size[1] // 2 + offset) ** 2
+    )
+
+    # Werkzeugform
+    tool[dist_from_center_tool > outer_rad] = 0
+    tool[dist_from_center_tool <= outer_rad] = 1
+    tool[dist_from_center_tool <= inner_rad] = 0
+
+    tool = cv2.GaussianBlur(tool, (19, 19), 0)
+
+    # Geschwindigkeiten
+    tool_speed_x = w_tool * (x - tool_size[0] // 2) + y * 0
+    tool_speed_y = w_tool * (y - tool_size[1] // 2 + offset) + x * 0
+
+    lap_speed_x = w_lap * (x - tool_size[0] // 2) + y * 0
+    lap_speed_y = w_lap * (y - tool_size[1] // 2) + x * 0
+
+    total_speed = np.sqrt(
+        (tool_speed_x - lap_speed_x) ** 2
+        + (tool_speed_y - lap_speed_y) ** 2
+    )
+
+    lap = np.zeros(tool_size)
+    n = 400
+    for _ in range(n):
+        lap = rotate(lap, 360 / n, reshape=False, order=3)
+        lap = lap + tool * total_speed
+
+    lap = cv2.GaussianBlur(lap, (5, 5), 0)
+    dist_from_center_lap = np.sqrt(
+        (x - tool_size[0] // 2) ** 2 + (y - tool_size[1] // 2) ** 2
+    )
+    lap[dist_from_center_lap > 127] = np.nan
+    lap[dist_from_center_lap < 37] = np.nan
+
+    return lap, tool
+
+
+def main():
+    st.set_page_config(page_title="Abtragssimulation", layout="wide")
+    st.title("Abtragssimulation")
+
+    # ---------- Inputs ----------
+    with st.sidebar:
+        st.header("Parameter")
+        inner_d   = st.number_input("Abrichter ID [mm]",      value=248.0, step=1.0)
+        outer_d   = st.number_input("Abrichter AD [mm]",      value=286.0, step=1.0)
+        w_tool    = st.number_input("Drehzahl Abrichter",     value=1.0,   step=0.1)
+        w_lap     = st.number_input("Drehzahl Schale",        value=1.0,   step=0.1)
+        offset_mm = st.number_input("Offset Abrichter [mm]",  value=225.0, step=1.0)
+        run       = st.button("Calculate", type="primary", use_container_width=True)
+
+    if not run:
+        st.info("Parameter einstellen und **Calculate** drücken.")
+        return
+
+    # mm -> pixel scaling (as in original)
+    inner_rad = int(255 / 700 * inner_d / 2)
+    outer_rad = int(255 / 700 * outer_d / 2)
+    offset    = int(255 / 700 * offset_mm)
+
+    with st.spinner("Simuliere… (beim ersten Mal kann das ein paar Sekunden dauern)"):
+        lap, tool = perform_calculation(inner_rad, outer_rad, w_tool, w_lap, offset)
+
+    st.subheader(
+        f"Abtragssimulation — Offset: {offset_mm} mm, "
+        f"Drehzahlverhältnis: {w_tool}:{w_lap}"
+    )
+
+    # ---------- Heatmap ----------
+    z = -lap - tool * np.nanmax(lap)
+    x_vals = np.linspace(-350, 350, 255)
+    # Row 0 at y=350 to mirror imshow(origin='upper')
+    y_vals = np.linspace(350, -350, 255)
+
+    fig1 = go.Figure(
+        go.Heatmap(
+            z=z, x=x_vals, y=y_vals,
+            colorscale="Viridis",
+            hovertemplate="x=%{x:.1f} mm<br>y=%{y:.1f} mm<br>%{z:.3f}<extra></extra>",
+        )
+    )
+    fig1.update_layout(
+        title="Werkzeug- und Oberflächenform",
+        xaxis_title="mm", yaxis_title="mm",
+        yaxis=dict(scaleanchor="x", scaleratio=1),
+        plot_bgcolor="white", paper_bgcolor="white",
+        height=600,
+    )
+
+    # ---------- Profilschnitt ----------
+    profile = -lap[5:-5, 127] / np.nanmax(np.abs(-lap))
+    x_profile = np.linspace(-350, 350, 245)
+
+    fig2 = go.Figure(go.Scatter(x=x_profile, y=profile, mode="lines"))
+    fig2.update_layout(
+        title="Profilschnitt",
+        xaxis_title="mm", yaxis_title="relativer Abtrag",
+        plot_bgcolor="white", paper_bgcolor="white",
+        height=600,
+    )
+
+    c1, c2 = st.columns(2)
+    with c1:
+        st.plotly_chart(fig1, use_container_width=True)
+    with c2:
+        st.plotly_chart(fig2, use_container_width=True)
+
+
+if __name__ == "__main__":
+    main()
