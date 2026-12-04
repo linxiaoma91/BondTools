@@ -34,7 +34,13 @@ thermal_page = st.Page(
 polishsim_page = st.Page(
     "app_pages/polish_sim.py",
     title="Polishing Simulator",
-    icon="",
+    icon=":om:",
+)
+
+placeholder_page = st.Page(
+    "app_pages/placeholder.py",
+    title="More Coming Soon!",
+    icon=":construction:"
 )
 
 about_page = st.Page(
@@ -58,6 +64,7 @@ pages = {
     "Calculators": [
         thermal_page,
         polishsim_page,
+        placeholder_page,
     ],
     "Resources": [
         about_page,
