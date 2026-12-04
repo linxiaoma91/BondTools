@@ -184,7 +184,7 @@ for i in range(5):
             with col1:
                 st.selectbox(
                     "Material",
-                    options=list(MATERIALS.keys()),
+                    options=sorted(MATERIALS.keys()),
                     key=f"mat_{i}",
                     on_change=update_from_material,
                     args=(i,),
