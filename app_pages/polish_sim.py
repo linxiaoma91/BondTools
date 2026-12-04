@@ -73,15 +73,30 @@ def main():
         st.subheader("Parameter")
         c1, c2, c3, c4, c5 = st.columns(5)
         with c1:
-            inner_d   = st.number_input("Abrichter ID [mm]",     value=248.0, step=1.0)
+            inner_d = st.number_input(
+                "Abrichter ID [mm]", value=248.0, step=1.0,
+                key="inner_d", persist_state="session",
+            )
         with c2:
-            outer_d   = st.number_input("Abrichter AD [mm]",     value=286.0, step=1.0)
+            outer_d = st.number_input(
+                "Abrichter AD [mm]", value=286.0, step=1.0,
+                key="outer_d", persist_state="session",
+            )
         with c3:
-            w_tool    = st.number_input("Drehzahl Abrichter",    value=1.0,   step=0.1)
+            w_tool = st.number_input(
+                "Drehzahl Abrichter", value=1.0, step=0.1,
+                key="w_tool", persist_state="session",
+            )
         with c4:
-            w_lap     = st.number_input("Drehzahl Schale",       value=1.0,   step=0.1)
+            w_lap = st.number_input(
+                "Drehzahl Schale", value=1.0, step=0.1,
+                key="w_lap", persist_state="session",
+            )
         with c5:
-            offset_mm = st.number_input("Offset Abrichter [mm]", value=225.0, step=1.0)
+            offset_mm = st.number_input(
+                "Offset Abrichter [mm]", value=225.0, step=1.0,
+                key="offset_mm", persist_state="session",
+            )
 
         run = st.button("Calculate", type="primary")
 
