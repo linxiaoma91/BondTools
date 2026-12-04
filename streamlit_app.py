@@ -57,7 +57,7 @@ about_page = st.Page(
 pages = {
     "Calculators": [
         thermal_page,
-        # other_app_page,
+        polishsim_page,
     ],
     "Resources": [
         about_page,
