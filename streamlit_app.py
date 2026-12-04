@@ -16,9 +16,9 @@ st.set_page_config(page_title="Engineering Tools", layout="wide")
 def about() -> None:
     st.title("About")
     st.markdown(
-        "A small collection of engineering calculators. "
-        "Use the sidebar to switch between tools."
-        ""
+        "A small collection of engineering calculators.\n"
+        "Use the sidebar to switch between tools.\n"
+        "\n"
         "Help save the [otters](https://www.duh.de/patenschaften/fischotter/)"
     )
 
