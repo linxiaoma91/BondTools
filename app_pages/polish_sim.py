@@ -25,7 +25,7 @@ def perform_calculation(inner_rad, outer_rad, w_tool, w_lap, offset):
     tool[dist_from_center_tool <= outer_rad] = 1
     tool[dist_from_center_tool <= inner_rad] = 0
 
-    tool = _gaussian_blur(tool, 19)                       # was cv2.GaussianBlur
+    tool = _gaussian_blur(tool, 19)
 
     tool_speed_x = w_tool * (x - tool_size[0] // 2) + y * 0
     tool_speed_y = w_tool * (y - tool_size[1] // 2 + offset) + x * 0
@@ -44,7 +44,7 @@ def perform_calculation(inner_rad, outer_rad, w_tool, w_lap, offset):
         lap = rotate(lap, 360 / n, reshape=False, order=2)
         lap = lap + tool * total_speed
 
-    lap = _gaussian_blur(lap, 5)                          # was cv2.GaussianBlur
+    lap = _gaussian_blur(lap, 5)
 
     dist_from_center_lap = np.sqrt(
         (x - tool_size[0] // 2) ** 2 + (y - tool_size[1] // 2) ** 2
@@ -59,14 +59,22 @@ def main():
     st.set_page_config(page_title="Abtragssimulation", layout="wide")
     st.title("Abtragssimulation")
 
-    with st.sidebar:
-        st.header("Parameter")
-        inner_d   = st.number_input("Abrichter ID [mm]",     value=248.0, step=1.0)
-        outer_d   = st.number_input("Abrichter AD [mm]",     value=286.0, step=1.0)
-        w_tool    = st.number_input("Drehzahl Abrichter",    value=1.0,   step=0.1)
-        w_lap     = st.number_input("Drehzahl Schale",       value=1.0,   step=0.1)
-        offset_mm = st.number_input("Offset Abrichter [mm]", value=225.0, step=1.0)
-        run       = st.button("Calculate", type="primary", use_container_width=True)
+    # ---------- Inputs (in the main frame) ----------
+    with st.container(border=True):
+        st.subheader("Parameter")
+        c1, c2, c3, c4, c5 = st.columns(5)
+        with c1:
+            inner_d   = st.number_input("Abrichter ID [mm]",     value=248.0, step=1.0)
+        with c2:
+            outer_d   = st.number_input("Abrichter AD [mm]",     value=286.0, step=1.0)
+        with c3:
+            w_tool    = st.number_input("Drehzahl Abrichter",    value=1.0,   step=0.1)
+        with c4:
+            w_lap     = st.number_input("Drehzahl Schale",       value=1.0,   step=0.1)
+        with c5:
+            offset_mm = st.number_input("Offset Abrichter [mm]", value=225.0, step=1.0)
+
+        run = st.button("Calculate", type="primary")
 
     if not run:
         st.info("Parameter einstellen und **Calculate** drücken.")
@@ -84,6 +92,7 @@ def main():
         f"Drehzahlverhältnis: {w_tool}:{w_lap}"
     )
 
+    # ---------- Heatmap ----------
     z = -lap - tool * np.nanmax(lap)
     x_vals = np.linspace(-350, 350, 255)
     y_vals = np.linspace(350, -350, 255)
@@ -101,6 +110,7 @@ def main():
         height=600,
     )
 
+    # ---------- Profilschnitt ----------
     profile = -lap[5:-5, 127] / np.nanmax(np.abs(-lap))
     x_profile = np.linspace(-350, 350, 245)
 
@@ -112,10 +122,10 @@ def main():
         height=600,
     )
 
-    c1, c2 = st.columns(2)
-    with c1:
+    col1, col2 = st.columns(2)
+    with col1:
         st.plotly_chart(fig1, use_container_width=True)
-    with c2:
+    with col2:
         st.plotly_chart(fig2, use_container_width=True)
 
 
