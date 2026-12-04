@@ -11,6 +11,15 @@ def _gaussian_blur(img, ksize):
     return gaussian_filter(img, sigma=sigma, truncate=truncate, mode="reflect")
 
 
+def _plotly_template() -> str:
+    """Return 'plotly_dark' or 'plotly_white' matching the active Streamlit theme."""
+    try:
+        theme_type = st.context.theme.type
+    except Exception:
+        theme_type = st.get_option("theme.base") or "light"
+    return "plotly_dark" if theme_type == "dark" else "plotly_white"
+
+
 @st.cache_data(show_spinner=False)
 def perform_calculation(inner_rad, outer_rad, w_tool, w_lap, offset):
     tool_size = (255, 255)
@@ -59,7 +68,7 @@ def main():
     st.set_page_config(page_title="Abtragssimulation", layout="wide")
     st.title("Abtragssimulation")
 
-    # ---------- Inputs (in the main frame) ----------
+    # ---------- Inputs (main frame) ----------
     with st.container(border=True):
         st.subheader("Parameter")
         c1, c2, c3, c4, c5 = st.columns(5)
@@ -92,6 +101,8 @@ def main():
         f"Drehzahlverhältnis: {w_tool}:{w_lap}"
     )
 
+    template = _plotly_template()
+
     # ---------- Heatmap ----------
     z = -lap - tool * np.nanmax(lap)
     x_vals = np.linspace(-350, 350, 255)
@@ -106,7 +117,9 @@ def main():
         title="Werkzeug- und Oberflächenform",
         xaxis_title="mm", yaxis_title="mm",
         yaxis=dict(scaleanchor="x", scaleratio=1),
-        plot_bgcolor="white", paper_bgcolor="white",
+        template=template,
+        plot_bgcolor="rgba(0,0,0,0)",
+        paper_bgcolor="rgba(0,0,0,0)",
         height=600,
     )
 
@@ -118,7 +131,9 @@ def main():
     fig2.update_layout(
         title="Profilschnitt",
         xaxis_title="mm", yaxis_title="relativer Abtrag",
-        plot_bgcolor="white", paper_bgcolor="white",
+        template=template,
+        plot_bgcolor="rgba(0,0,0,0)",
+        paper_bgcolor="rgba(0,0,0,0)",
         height=600,
     )
 
