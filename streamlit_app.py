@@ -19,7 +19,7 @@ def about() -> None:
         "A small collection of engineering calculators.\n"
         "Use the sidebar to switch between tools.\n"
         "\n"
-        "Help save the [European river otters!](https://www.duh.de/patenschaften/fischotter/)"
+        "[Help save the European river otters!](https://www.duh.de/patenschaften/fischotter/)"
     )
 
 
