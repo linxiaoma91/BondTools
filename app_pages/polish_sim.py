@@ -40,7 +40,7 @@ def perform_calculation(inner_rad, outer_rad, w_tool, w_lap, offset):
     tool_speed_y = w_tool * (y - tool_size[1] // 2 + offset) + x * 0
 
     lap_speed_x = w_lap * (x - tool_size[0] // 2) + y * 0
-    lap_speed_y = w_lap * (y - tool_size[1] // 2) + x * 0
+    lap_speed_y = w_lap * (y - tool_size[1] // 2 + offset) + x * 0
 
     total_speed = np.sqrt(
         (tool_speed_x - lap_speed_x) ** 2
@@ -68,7 +68,7 @@ def main():
     st.set_page_config(page_title="Abtragssimulation", layout="wide")
     st.title("Abtragssimulation")
 
-    # ---------- Inputs (main frame) ----------
+    # ---------- Inputs ----------
     with st.container(border=True):
         st.subheader("Parameter")
         c1, c2, c3, c4, c5 = st.columns(5)
@@ -85,20 +85,45 @@ def main():
 
         run = st.button("Calculate", type="primary")
 
-    if not run:
+    current_params = dict(
+        inner_d=inner_d, outer_d=outer_d,
+        w_tool=w_tool, w_lap=w_lap, offset_mm=offset_mm,
+    )
+
+    # ---------- Compute only on button click ----------
+    if run:
+        inner_rad = int(255 / 700 * inner_d / 2)
+        outer_rad = int(255 / 700 * outer_d / 2)
+        offset    = int(255 / 700 * offset_mm)
+
+        with st.spinner("Simuliere…"):
+            lap, tool = perform_calculation(inner_rad, outer_rad, w_tool, w_lap, offset)
+
+        st.session_state["result"] = {
+            "lap": lap,
+            "tool": tool,
+            "params": current_params,   # ← remember what produced this plot
+        }
+
+    # ---------- Render ----------
+    if "result" not in st.session_state:
         st.info("Parameter einstellen und **Calculate** drücken.")
         return
 
-    inner_rad = int(255 / 700 * inner_d / 2)
-    outer_rad = int(255 / 700 * outer_d / 2)
-    offset    = int(255 / 700 * offset_mm)
+    result = st.session_state["result"]
+    lap    = result["lap"]
+    tool   = result["tool"]
+    params = result["params"]
 
-    with st.spinner("Simuliere…"):
-        lap, tool = perform_calculation(inner_rad, outer_rad, w_tool, w_lap, offset)
+    # Stale-result hint
+    if params != current_params:
+        st.warning(
+            "Parameter geändert — **Calculate** drücken, um das Diagramm zu aktualisieren."
+        )
 
     st.subheader(
-        f"Abtragssimulation — Offset: {offset_mm} mm, "
-        f"Drehzahlverhältnis: {w_tool}:{w_lap}"
+        f"Abtragssimulation — Offset: {params['offset_mm']} mm, "
+        f"Drehzahlverhältnis: {params['w_tool']}:{params['w_lap']}"
     )
 
     template = _plotly_template()
