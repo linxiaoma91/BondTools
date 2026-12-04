@@ -188,24 +188,28 @@ for i in range(5):
                     key=f"mat_{i}",
                     on_change=update_from_material,
                     args=(i,),
+                    persist_state="session",
                 )
             with col2:
                 st.number_input(
                     "E [GPa]", key=f"E_{i}",
                     min_value=0.1, max_value=3000.0,
                     step=1.0, format="%.2f",
+                    persist_state="session",
                 )
             with col3:
                 st.number_input(
                     "ν [–]", key=f"nu_{i}",
                     min_value=0.0, max_value=0.5,
                     step=0.01, format="%.3f",
+                    persist_state="session",
                 )
             with col4:
                 st.number_input(
                     "CTE [10⁻⁶ / K]", key=f"alpha_{i}",
                     min_value=-100.0, max_value=200.0,
                     step=0.1, format="%.3f",
+                    persist_state="session",
                 )
             with col5:
                 if st.session_state[f"unit_{i}"] == "mm":
@@ -213,12 +217,14 @@ for i in range(5):
                         "Thickness", key=f"thick_mm_{i}",
                         min_value=1e-6, max_value=100.0,
                         step=0.001, format="%.5f",
+                        persist_state="session",
                     )
                 else:
                     st.number_input(
                         "Thickness", key=f"thick_nm_{i}",
                         min_value=0.1, max_value=1e8,
                         step=1.0, format="%.1f",
+                        persist_state="session",
                     )
             with col6:
                 st.radio(
@@ -228,6 +234,7 @@ for i in range(5):
                     horizontal=True,
                     on_change=on_unit_change,
                     args=(i,),
+                    persist_state="session",
                 )
 
             E_val  = st.session_state[f"E_{i}"]
