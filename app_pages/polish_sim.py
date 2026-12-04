@@ -1,8 +1,14 @@
 import streamlit as st
 import numpy as np
 import plotly.graph_objects as go
-from scipy.ndimage import rotate
-import cv2
+from scipy.ndimage import rotate, gaussian_filter
+
+
+def _gaussian_blur(img, ksize):
+    """Equivalent to cv2.GaussianBlur(img, (ksize, ksize), 0)."""
+    sigma = 0.3 * ((ksize - 1) * 0.5 - 1) + 0.8
+    truncate = (ksize - 1) / (2.0 * sigma)
+    return gaussian_filter(img, sigma=sigma, truncate=truncate, mode="reflect")
 
 
 @st.cache_data(show_spinner=False)
@@ -15,14 +21,12 @@ def perform_calculation(inner_rad, outer_rad, w_tool, w_lap, offset):
         + (y - tool_size[1] // 2 + offset) ** 2
     )
 
-    # Werkzeugform
     tool[dist_from_center_tool > outer_rad] = 0
     tool[dist_from_center_tool <= outer_rad] = 1
     tool[dist_from_center_tool <= inner_rad] = 0
 
-    tool = cv2.GaussianBlur(tool, (19, 19), 0)
+    tool = _gaussian_blur(tool, 19)                       # was cv2.GaussianBlur
 
-    # Geschwindigkeiten
     tool_speed_x = w_tool * (x - tool_size[0] // 2) + y * 0
     tool_speed_y = w_tool * (y - tool_size[1] // 2 + offset) + x * 0
 
@@ -40,7 +44,8 @@ def perform_calculation(inner_rad, outer_rad, w_tool, w_lap, offset):
         lap = rotate(lap, 360 / n, reshape=False, order=3)
         lap = lap + tool * total_speed
 
-    lap = cv2.GaussianBlur(lap, (5, 5), 0)
+    lap = _gaussian_blur(lap, 5)                          # was cv2.GaussianBlur
+
     dist_from_center_lap = np.sqrt(
         (x - tool_size[0] // 2) ** 2 + (y - tool_size[1] // 2) ** 2
     )
@@ -54,26 +59,24 @@ def main():
     st.set_page_config(page_title="Abtragssimulation", layout="wide")
     st.title("Abtragssimulation")
 
-    # ---------- Inputs ----------
     with st.sidebar:
         st.header("Parameter")
-        inner_d   = st.number_input("Abrichter ID [mm]",      value=248.0, step=1.0)
-        outer_d   = st.number_input("Abrichter AD [mm]",      value=286.0, step=1.0)
-        w_tool    = st.number_input("Drehzahl Abrichter",     value=1.0,   step=0.1)
-        w_lap     = st.number_input("Drehzahl Schale",        value=1.0,   step=0.1)
-        offset_mm = st.number_input("Offset Abrichter [mm]",  value=225.0, step=1.0)
+        inner_d   = st.number_input("Abrichter ID [mm]",     value=248.0, step=1.0)
+        outer_d   = st.number_input("Abrichter AD [mm]",     value=286.0, step=1.0)
+        w_tool    = st.number_input("Drehzahl Abrichter",    value=1.0,   step=0.1)
+        w_lap     = st.number_input("Drehzahl Schale",       value=1.0,   step=0.1)
+        offset_mm = st.number_input("Offset Abrichter [mm]", value=225.0, step=1.0)
         run       = st.button("Calculate", type="primary", use_container_width=True)
 
     if not run:
         st.info("Parameter einstellen und **Calculate** drücken.")
         return
 
-    # mm -> pixel scaling (as in original)
     inner_rad = int(255 / 700 * inner_d / 2)
     outer_rad = int(255 / 700 * outer_d / 2)
     offset    = int(255 / 700 * offset_mm)
 
-    with st.spinner("Simuliere… (beim ersten Mal kann das ein paar Sekunden dauern)"):
+    with st.spinner("Simuliere…"):
         lap, tool = perform_calculation(inner_rad, outer_rad, w_tool, w_lap, offset)
 
     st.subheader(
@@ -81,19 +84,15 @@ def main():
         f"Drehzahlverhältnis: {w_tool}:{w_lap}"
     )
 
-    # ---------- Heatmap ----------
     z = -lap - tool * np.nanmax(lap)
     x_vals = np.linspace(-350, 350, 255)
-    # Row 0 at y=350 to mirror imshow(origin='upper')
     y_vals = np.linspace(350, -350, 255)
 
-    fig1 = go.Figure(
-        go.Heatmap(
-            z=z, x=x_vals, y=y_vals,
-            colorscale="Viridis",
-            hovertemplate="x=%{x:.1f} mm<br>y=%{y:.1f} mm<br>%{z:.3f}<extra></extra>",
-        )
-    )
+    fig1 = go.Figure(go.Heatmap(
+        z=z, x=x_vals, y=y_vals,
+        colorscale="Viridis",
+        hovertemplate="x=%{x:.1f} mm<br>y=%{y:.1f} mm<br>%{z:.3f}<extra></extra>",
+    ))
     fig1.update_layout(
         title="Werkzeug- und Oberflächenform",
         xaxis_title="mm", yaxis_title="mm",
@@ -102,7 +101,6 @@ def main():
         height=600,
     )
 
-    # ---------- Profilschnitt ----------
     profile = -lap[5:-5, 127] / np.nanmax(np.abs(-lap))
     x_profile = np.linspace(-350, 350, 245)
 
