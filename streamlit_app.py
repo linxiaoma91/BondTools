@@ -31,6 +31,12 @@ thermal_page = st.Page(
     default=True,  # landing page
 )
 
+polishsim_page = st.Page(
+    "app_pages/polish_sim.py",
+    title="Polishing Simulator",
+    icon="",
+)
+
 about_page = st.Page(
     about,
     title="About",
