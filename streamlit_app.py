@@ -18,6 +18,8 @@ def about() -> None:
     st.markdown(
         "A small collection of engineering calculators. "
         "Use the sidebar to switch between tools."
+        ""
+        "Help save the [otters](https://www.duh.de/patenschaften/fischotter/)"
     )
 
 
