@@ -47,8 +47,8 @@ class Interferogram:
         missing_data_rows = np.count_nonzero(np.isnan(self.raw_data), axis=1)
 
         # Bestimmung des Kreismittelpunktes
-        self.center_x = int(np.floor((offset_left + (self.raw_data.shape[0] - offset_left)) / 2))
-        self.center_y = int(np.floor((offset_top + (self.raw_data.shape[1] - offset_bottom)) / 2))
+        self.center_x = int(np.floor((offset_left + (self.raw_data.shape[1] - offset_left)) / 2))
+        self.center_y = int(np.floor((offset_top + (self.raw_data.shape[0] - offset_bottom)) / 2))
 
         self.masked_data = self.raw_data  # keine Maskierung
 
