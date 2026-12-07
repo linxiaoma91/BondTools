@@ -13,7 +13,7 @@ class Interferogram:
     dem Anfitten von Piston und Tilt, und die Berechnung einiger optischer Kenndaten (rms, ra, pv etc.)
     """
 
-    def __init__(self, filepath, aperture):
+    def __init__(self, filepath, trim=0):
         # Laden der Datei und auslesen von Parametern und Phasendaten
         file = open(filepath, "rb")
         data = file.read()
@@ -50,7 +50,16 @@ class Interferogram:
         self.center_x = int(np.floor((offset_left + (self.raw_data.shape[0] - offset_left)) / 2))
         self.center_y = int(np.floor((offset_top + (self.raw_data.shape[1] - offset_bottom)) / 2))
 
-        self.masked_data = self.raw_data  # keine Maskierung
+        self.trim = int(trim)
+        masked = self.raw_data.copy()
+        if self.trim > 0:
+            valid = ~np.isnan(masked)
+            for _ in range(self.trim):
+                valid = self._erode_8(valid)
+            masked = np.where(valid, masked, np.nan)
+        self.masked_data = masked
+
+        #self.masked_data = self.raw_data  # keine Maskierung
 
         # Globale Koordinatengitter erstellen, auf denen die Phasendaten interpoliert werden
         x = np.linspace(-self.masked_data.shape[1] / 2 * self.scale_factor,
@@ -75,6 +84,19 @@ class Interferogram:
             self.global_residual[~np.isnan(self.global_residual)])) * 1000
         self.power_x = coeff[3] * (self.global_residual.shape[1] * self.scale_factor) ** 2 / 4 * 1000
         self.power_y = coeff[4] * (self.global_residual.shape[0] * self.scale_factor) ** 2 / 4 * 1000
+
+        @staticmethod
+        def _erode_8(mask):
+            """One step of 8-connected erosion on a boolean validity mask."""
+            h, w = mask.shape
+            padded = np.pad(mask, 1, constant_values=False)
+            out = mask.copy()
+            for dy in (0, 1, 2):
+                for dx in (0, 1, 2):
+                    if dy == 1 and dx == 1:
+                        continue
+                    out &= padded[dy:dy + h, dx:dx + w]
+            return out
 
 
 # ------------------------------------------------------------------
@@ -101,6 +123,14 @@ up = st.file_uploader("MetroPro .dat / .datx", type=["dat", "datx"])
 if up is None:
     st.info("Please upload a .dat/.datx file to analyze.")
     st.stop()
+
+
+trim = st.number_input(
+    "Trim (px)",
+    min_value=0, max_value=100, value=0, step=1,
+    help="Erode the valid region n times (8-connected). Each iteration removes "
+         "every pixel adjacent to a NaN value.",
+)
 
 filepath = _save_upload(up)
 is_temp = True
