@@ -72,8 +72,8 @@ pages = {
     "Calculators": [
         thermal_page,
         polishsim_page,
-        placeholder_page,
         intf_page,
+        placeholder_page,
     ],
     "Resources": [
         about_page,
