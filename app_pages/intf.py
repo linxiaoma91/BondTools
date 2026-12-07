@@ -85,18 +85,18 @@ class Interferogram:
         self.power_x = coeff[3] * (self.global_residual.shape[1] * self.scale_factor) ** 2 / 4 * 1000
         self.power_y = coeff[4] * (self.global_residual.shape[0] * self.scale_factor) ** 2 / 4 * 1000
 
-        @staticmethod
-        def _erode_8(mask):
-            """One step of 8-connected erosion on a boolean validity mask."""
-            h, w = mask.shape
-            padded = np.pad(mask, 1, constant_values=False)
-            out = mask.copy()
-            for dy in (0, 1, 2):
-                for dx in (0, 1, 2):
-                    if dy == 1 and dx == 1:
-                        continue
-                    out &= padded[dy:dy + h, dx:dx + w]
-            return out
+    @staticmethod
+    def _erode_8(mask):
+        """One step of 8-connected erosion on a boolean validity mask."""
+        h, w = mask.shape
+        padded = np.pad(mask, 1, constant_values=False)
+        out = mask.copy()
+        for dy in (0, 1, 2):
+            for dx in (0, 1, 2):
+                if dy == 1 and dx == 1:
+                    continue
+                out &= padded[dy:dy + h, dx:dx + w]
+        return out
 
 
 # ------------------------------------------------------------------
