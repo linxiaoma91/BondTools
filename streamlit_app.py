@@ -39,6 +39,12 @@ polishsim_page = st.Page(
     icon=":material/glass_cup:",
 )
 
+intf_page = st.Page(
+    "app_pages/intf.py",
+    title="Interferogram Analyzer",
+    icon=":material/glass_cup:",
+)
+
 placeholder_page = st.Page(
     "app_pages/placeholder.py",
     title="More Coming Soon!",
@@ -67,6 +73,7 @@ pages = {
         thermal_page,
         polishsim_page,
         placeholder_page,
+        intf_page,
     ],
     "Resources": [
         about_page,
