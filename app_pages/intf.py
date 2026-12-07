@@ -4,7 +4,76 @@ import numpy as np
 import plotly.graph_objects as go
 import streamlit as st
 
-from interferogram import Interferogram
+class Interferogram:
+    """
+    Ein Objekt der Klasse "interferogram" wird mit dem Pfad (filepath : str) zu einer .dat/.datx-Datei instanziiert.
+    Es enthält die Methode (__init__) zum Auslesen MetroPro-Parameter und der Phasendaten,
+    dem Anfitten von Piston und Tilt, und die Berechnung einiger optischer Kenndaten (rms, ra, pv etc.)
+    """
+
+    def __init__(self, filepath, aperture):
+        # Laden der Datei und auslesen von Parametern und Phasendaten
+        file = open(filepath, "rb")
+        data = file.read()
+        file.close()
+
+        self.wavelength = struct.unpack('>f', data[168:172])[0] * 1000 * 1000  # Standardeinheit [m] -> Ausgabe in µm
+        self.obliquity = struct.unpack('>f', data[176:180])[0]  # Obliquity-Factor, default = 1
+        self.intf_scale = struct.unpack('>f', data[164:168])[0]  # Wellenlängen pro fr, default = 0.5
+        self.scale_factor = struct.unpack('>f', data[184:188])[0] * 1000  # mm/pixel
+        self.phase_res = struct.unpack('>h', data[218:220])[
+            0]  # Auflösung, nicht implementiert, immer 'High' wird angenommen
+
+        self.width_phase = struct.unpack('>h', data[68:70])[0]
+        self.height_phase = struct.unpack('>h', data[70:72])[0]
+        self.width_int = struct.unpack('>h', data[52:54])[0]
+        self.height_int = struct.unpack('>h', data[54:56])[0]
+
+        start_byte = self.width_int * self.height_int * 2 + 834
+        raw_data = np.frombuffer(data[start_byte:start_byte + 4 * self.width_phase * self.height_phase], dtype='>i4')
+        raw_data = np.array(raw_data, dtype='float')
+        raw_data[raw_data >= 2147483640] = np.nan
+        raw_data = self.obliquity * self.intf_scale * raw_data / 32768 * self.wavelength
+        # 32768 für PhaseRes = High (default), 4096 für PhaseRes = Normal
+        self.raw_data = raw_data.flatten().reshape(self.height_phase, self.width_phase)
+
+        # Bestimmung des Mittelpunkts für runde (und rechteckige?) Proben
+        threshold = 0.95
+        offset_left, offset_right, offset_top, offset_bottom = 0, 0, 0, 0
+
+        missing_data_cols = np.count_nonzero(np.isnan(self.raw_data), axis=0)
+        missing_data_rows = np.count_nonzero(np.isnan(self.raw_data), axis=1)
+
+        # Bestimmung des Kreismittelpunktes
+        self.center_x = int(np.floor((offset_left + (self.raw_data.shape[0] - offset_left)) / 2))
+        self.center_y = int(np.floor((offset_top + (self.raw_data.shape[1] - offset_bottom)) / 2))
+
+        self.masked_data = self.raw_data # keine Maskierung
+
+        # Globale Koordinatengitter erstellen, auf denen die Phasendaten interpoliert werden
+        x = np.linspace(-self.masked_data.shape[1] / 2 * self.scale_factor,
+                        self.masked_data.shape[0] / 2 * self.scale_factor, self.masked_data.shape[1])
+        y = np.linspace(-self.masked_data.shape[1] / 2 * self.scale_factor,
+                        self.masked_data.shape[0] / 2 * self.scale_factor, self.masked_data.shape[0])
+        xx, yy = np.meshgrid(x, y)
+
+        # Fit von Piston, Tilt, Power und Twist über alle Werte, die nicht "nan" sind
+        missing = np.isnan(self.masked_data)
+        x = xx[~missing].flatten()
+        y = yy[~missing].flatten()
+        fit = np.array([x * 0 + 1, x, y, x ** 2, y ** 2, x * y]).T
+        zz = self.masked_data[~missing].flatten()
+        coeff, _r, _rank, _s = np.linalg.lstsq(fit, zz, rcond=None)
+
+        # Berechnung einiger Oberflächenparameter
+        self.global_residual = self.masked_data - coeff[0] - xx * coeff[1] - yy * coeff[2]
+        self.rms = np.sqrt(np.mean(self.global_residual[~np.isnan(self.global_residual)] ** 2)) * 1000
+        self.ra = np.mean(np.abs(self.global_residual[~np.isnan(self.global_residual)])) * 1000
+        self.pv = abs(np.max(self.global_residual[~np.isnan(self.global_residual)]) - np.min(
+            self.global_residual[~np.isnan(self.global_residual)])) * 1000
+        self.power_x = coeff[3] * (self.global_residual.shape[1] * self.scale_factor) ** 2 / 4 * 1000
+        self.power_y = coeff[4] * (self.global_residual.shape[0] * self.scale_factor) ** 2 / 4 * 1000
+
 
 
 st.set_page_config(page_title="Interferogram Analyzer", layout="wide")
