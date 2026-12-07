@@ -54,8 +54,8 @@ class Interferogram:
 
         # Globale Koordinatengitter erstellen, auf denen die Phasendaten interpoliert werden
         x = np.linspace(-self.masked_data.shape[1] / 2 * self.scale_factor,
-                        self.masked_data.shape[0] / 2 * self.scale_factor, self.masked_data.shape[1])
-        y = np.linspace(-self.masked_data.shape[1] / 2 * self.scale_factor,
+                        self.masked_data.shape[1] / 2 * self.scale_factor, self.masked_data.shape[1])
+        y = np.linspace(-self.masked_data.shape[0] / 2 * self.scale_factor,
                         self.masked_data.shape[0] / 2 * self.scale_factor, self.masked_data.shape[0])
         xx, yy = np.meshgrid(x, y)
 
