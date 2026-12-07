@@ -140,7 +140,7 @@ is_temp = True
 # ------------------------------------------------------------------
 intf = None
 try:
-    intf = Interferogram(filepath, aperture=1.0)
+    intf = Interferogram(filepath, trim=int(trim))
 except Exception as e:
     st.error(f"Could not read file: {e}")
 finally:
